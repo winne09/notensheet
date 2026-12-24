@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Notensheet">
+<meta name="theme-color" content="#2e6b4f">
+<title>Notensheet</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{--bg:#f4f8f5;--card:#fff;--card2:#eef4f0;--line:#c3d3c0;--fg:#16241a;--mut:#4f6354;--head:#2e6b4f;--headfg:#fff;--acc:#2e6b4f;--accfg:#fff;--warn:#fff0c2;--warnfg:#4a3500;--bad:#b3261e;--sel:#0b57d0;--thead:#e3f0e8;color-scheme:light;
+ --s4:#63be7b;--s3:#c6e9c9;--s2:#fff2cc;--s1:#f8cbad;--s0:#e06666;--st:#111;--sug:#ffe699}
+:root[data-dark]{--bg:#0d1510;--card:#17221a;--card2:#223127;--line:#3b5042;--fg:#eef5ee;--mut:#a9bdad;--head:#1f4d39;--acc:#86cfa8;--accfg:#08240f;--warn:#4d3b08;--warnfg:#ffecb3;--bad:#ff9a92;--sel:#8ab4ff;--thead:#23402c;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:17px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;touch-action:manipulation}
+#app{height:100vh;height:100dvh;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 14px;max-width:100%}
+textarea{width:100%;padding:10px 12px;line-height:1.4;resize:vertical}
+input[type=text],input[type=number],input[type=password]{width:100%}
+button{cursor:pointer;-webkit-user-select:none;user-select:none;font-weight:600}
+button:active{filter:brightness(.92)}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+button.bad{color:var(--bad);border-color:var(--bad)}
+:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
+header{background:var(--head);color:var(--headfg);padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));display:flex;gap:8px;align-items:center}
+header select{flex:1;min-width:0;font-weight:700;font-size:18px;text-overflow:ellipsis}
+header button{white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none;background:var(--card)}
+.seg button{border:0;border-radius:0;min-width:46px;padding:0 12px;background:transparent}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accfg)}
+header .seg button[aria-pressed=true]{background:#c6e9c9;color:#10301f}
+#banner{background:var(--warn);color:var(--warnfg);padding:6px 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
+#banner button{flex:none}
+#sub{padding:8px calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+#sub:empty{display:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.nw{flex-wrap:nowrap}
+.grow{flex:1;min-width:0}
+.weeks{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.weeks button{padding:2px 0;min-width:0;line-height:1.15;min-height:50px;font-size:16px}
+.weeks small{display:block;font-weight:500;font-size:11px;color:var(--mut);overflow:hidden;white-space:nowrap}
+.weeks button.full{background:var(--card2)}
+.weeks button[aria-pressed=true]{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.weeks button[aria-pressed=true] small{color:inherit}
+main{flex:1;overflow:auto;min-height:0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.pad{padding:12px calc(12px + env(safe-area-inset-right)) 24px calc(12px + env(safe-area-inset-left));max-width:820px;margin:0 auto}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.box>:last-child{margin-bottom:0}
+h2{font-size:19px;margin:0 0 10px}
+p{margin:0 0 10px}.mut{color:var(--mut);font-size:15px}
+label.f{display:block;margin-bottom:10px;font-size:15px;color:var(--mut)}label.f>*{display:block;margin-top:3px;font-size:17px;width:100%}
+/* Schnelleingabe */
+.quick{max-width:780px;padding:4px 8px 16px}
+.quick.r{margin-left:auto}.quick.l{margin-right:auto}
+.qr{display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line)}
+.quick.l .qr{flex-direction:row-reverse}
+.qn{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}.qn b{display:block}.qn span{color:var(--mut)}
+.qb{display:flex;gap:5px;flex:none}
+.qb button{width:50px;height:54px;padding:0;font-size:23px;font-weight:800;border-width:2px;background:var(--card)}
+@media(min-width:700px){.qb{gap:8px}.qb button{width:78px;height:60px;font-size:28px}.qn{font-size:20px}}
+.s4{--c:var(--s4)}.s3{--c:var(--s3)}.s2{--c:var(--s2)}.s1{--c:var(--s1)}.s0{--c:var(--s0)}
+.sy{border-color:var(--c)!important}
+.sy.on,.symc{background:var(--c)!important;color:var(--st)!important}
+.qr.done .qb button:not(.on){opacity:.45}
+/* Tabellen */
+table{border-collapse:separate;border-spacing:0;background:var(--card);font-variant-numeric:tabular-nums}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:46px;min-width:46px;padding:0 6px;text-align:center;white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--thead);z-index:2;font-size:14px;line-height:1.15}
+thead small{display:block;font-weight:500}
+th.n{position:sticky;left:0;z-index:1;text-align:left;background:var(--card);font-weight:600;width:190px;min-width:128px;max-width:190px;white-space:normal;line-height:1.15;font-size:15px;overflow-wrap:anywhere}
+thead th.n{z-index:3;background:var(--thead)}
+@media(min-width:700px){th.n{min-width:220px;max-width:300px;font-size:17px}}
+tfoot th,tfoot td{position:sticky;bottom:0;background:var(--thead);font-weight:700;z-index:1}tfoot th.n{z-index:3;background:var(--thead)}
+td[data-a]{cursor:pointer}
+td.calc{color:var(--mut)}td.g{font-weight:700;background:var(--sug);color:#111}td.hjn{font-weight:800;font-size:19px}
+td.symc{font-weight:800;font-size:19px}
+td.man{box-shadow:inset 0 0 0 2px #c77700}td small{display:block;font-size:11px;line-height:1;font-weight:600}
+td.sel{outline:3px solid var(--sel);outline-offset:-3px}
+#dock{background:var(--card2);border-top:2px solid var(--acc);padding:6px 8px 8px}
+#dock .t{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:15px;margin-bottom:6px}
+#dock .t button{min-width:46px}
+#dock .k{display:grid;gap:5px;max-width:780px;margin-left:auto}
+#dock.l .k{margin-left:0}
+#dock .k5{grid-template-columns:repeat(6,1fr)}#dock .k16{grid-template-columns:repeat(8,1fr)}
+#dock .k button{padding:0;min-width:0;min-height:50px;font-size:21px;font-weight:800;background:var(--card)}
+#dock .k button.sug{border:3px dashed var(--acc)}#dock .k button.cur{background:var(--acc);color:var(--accfg)}
+#dock .k .sy.on{background:var(--c)!important}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+nav button{border:0;border-radius:0;background:transparent;min-height:54px;padding:0 2px;font-size:14px;color:var(--mut);border-top:4px solid transparent}
+nav button[aria-pressed=true]{color:var(--acc);border-top-color:var(--acc)}
+#toast{position:fixed;width:max-content;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;text-align:center;pointer-events:none}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--fg);padding:18px;width:min(560px,94vw);max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog .btns{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+#lock form{width:min(340px,100%);text-align:center}
+#lock input{text-align:center;font-size:28px;letter-spacing:.3em;min-height:60px;margin-bottom:10px}
+#lock button{width:100%;margin-bottom:10px}
+.stu{display:flex;gap:6px;margin-bottom:6px}.stu span{flex:none;width:28px;align-self:center;text-align:right;color:var(--mut);font-size:14px}
+ul{margin:0 0 10px;padding-left:20px}
+/* Handy quer: Eingabeleiste flach halten, damit die Namen sichtbar bleiben */
+@media(max-height:500px) and (min-width:600px){#dock .k16{grid-template-columns:repeat(16,1fr)}#dock .k{max-width:none}#dock .k button{min-height:44px}#dock .t{margin-bottom:4px}#dock .t button{min-height:40px}nav button{min-height:36px}#sub{padding-top:4px;padding-bottom:4px}tfoot th,tfoot td{position:static}tfoot th.n{bottom:auto}}
+</style>
+</head>
+<body>
+<div id="app"><header id="head"></header><div id="banner" role="status" hidden></div><div id="sub"></div><main id="main"></main><div id="dock" hidden></div><nav id="nav"></nav></div>
+<div id="lock" hidden></div><div id="toast" role="status" hidden></div>
+<script>
+/* fflate 0.8.2, MIT-Lizenz, Copyright (c) 2023 Arjun Barrett – nur zum Packen und Entpacken der Excel-Dateien */
+var fflate=(()=>{var yr=Object.defineProperty;var jr=Object.getOwnPropertyDescriptor;var Jr=Object.getOwnPropertyNames;var Kr=Object.prototype.hasOwnProperty;var Qr=(r,n)=>{for(var t in n)yr(r,t,{get:n[t],enumerable:!0})},Vr=(r,n,t,e)=>{if(n&&typeof n=="object"||typeof n=="function")for(let i of Jr(n))!Kr.call(r,i)&&i!==t&&yr(r,i,{get:()=>n[i],enumerable:!(e=jr(n,i))||e.enumerable});return r};var Xr=r=>Vr(yr({},"__esModule",{value:!0}),r);var mn={};Qr(mn,{strFromU8:()=>Ir,strToU8:()=>vr,unzipSync:()=>Yr,zipSync:()=>Wr});var x=Uint8Array,k=Uint16Array,Dr=Int32Array,cr=new x([0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0,0,0,0]),pr=new x([0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13,0,0]),Ar=new x([16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15]),qr=function(r,n){for(var t=new k(31),e=0;e<31;++e)t[e]=n+=1<<r[e-1];for(var i=new Dr(t[30]),e=1;e<30;++e)for(var a=t[e];a<t[e+1];++a)i[a]=a-t[e]<<5|e;return{b:t,r:i}},Lr=qr(cr,2),Pr=Lr.b,Mr=Lr.r;Pr[28]=258,Mr[258]=28;var $r=qr(pr,0),dr=$r.b,Zr=$r.r,Sr=new k(32768);for(y=0;y<32768;++y)X=(y&43690)>>1|(y&21845)<<1,X=(X&52428)>>2|(X&13107)<<2,X=(X&61680)>>4|(X&3855)<<4,Sr[y]=((X&65280)>>8|(X&255)<<8)>>1;var X,y,Q=(function(r,n,t){for(var e=r.length,i=0,a=new k(n);i<e;++i)r[i]&&++a[r[i]-1];var f=new k(n);for(i=1;i<n;++i)f[i]=f[i-1]+a[i-1]<<1;var h;if(t){h=new k(1<<n);var v=15-n;for(i=0;i<e;++i)if(r[i])for(var u=i<<4|r[i],s=n-r[i],o=f[r[i]-1]++<<s,l=o|(1<<s)-1;o<=l;++o)h[Sr[o]>>v]=u}else for(h=new k(e),i=0;i<e;++i)r[i]&&(h[i]=Sr[f[r[i]-1]++]>>15-r[i]);return h}),_=new x(288);for(y=0;y<144;++y)_[y]=8;var y;for(y=144;y<256;++y)_[y]=9;var y;for(y=256;y<280;++y)_[y]=7;var y;for(y=280;y<288;++y)_[y]=8;var y,fr=new x(32);for(y=0;y<32;++y)fr[y]=5;var y,br=Q(_,9,0),_r=Q(_,9,1),rn=Q(fr,5,0),nn=Q(fr,5,1),wr=function(r){for(var n=r[0],t=1;t<r.length;++t)r[t]>n&&(n=r[t]);return n},Y=function(r,n,t){var e=n/8|0;return(r[e]|r[e+1]<<8)>>(n&7)&t},mr=function(r,n){var t=n/8|0;return(r[t]|r[t+1]<<8|r[t+2]<<16)>>(n&7)},Cr=function(r){return(r+7)/8|0},hr=function(r,n,t){return(n==null||n<0)&&(n=0),(t==null||t>r.length)&&(t=r.length),new x(r.subarray(n,t))};var tn=["unexpected EOF","invalid block type","invalid length/literal","invalid distance","stream finished","no stream handler",,"no callback","invalid UTF-8 data","extra field too long","date not in range 1980-2099","filename too long","stream finishing","invalid zip data"],L=function(r,n,t){var e=new Error(n||tn[r]);if(e.code=r,Error.captureStackTrace&&Error.captureStackTrace(e,L),!t)throw e;return e},en=function(r,n,t,e){var i=r.length,a=e?e.length:0;if(!i||n.f&&!n.l)return t||new x(0);var f=!t,h=f||n.i!=2,v=n.i;f&&(t=new x(i*3));var u=function(ir){var ar=t.length;if(ir>ar){var tr=new x(Math.max(ar*2,ir));tr.set(t),t=tr}},s=n.f||0,o=n.p||0,l=n.b||0,p=n.l,m=n.d,w=n.m,z=n.n,T=i*8;do{if(!p){s=Y(r,o,1);var O=Y(r,o+1,3);if(o+=3,O)if(O==1)p=_r,m=nn,w=9,z=5;else if(O==2){var I=Y(r,o,31)+257,F=Y(r,o+10,15)+4,g=I+Y(r,o+5,31)+1;o+=14;for(var c=new x(g),Z=new x(19),D=0;D<F;++D)Z[Ar[D]]=Y(r,o+D*3,7);o+=F*3;for(var q=wr(Z),b=(1<<q)-1,H=Q(Z,q,1),D=0;D<g;){var P=H[Y(r,o,b)];o+=P&15;var S=P>>4;if(S<16)c[D++]=S;else{var B=0,A=0;for(S==16?(A=3+Y(r,o,3),o+=2,B=c[D-1]):S==17?(A=3+Y(r,o,7),o+=3):S==18&&(A=11+Y(r,o,127),o+=7);A--;)c[D++]=B}}var $=c.subarray(0,I),E=c.subarray(I);w=wr($),z=wr(E),p=Q($,w,1),m=Q(E,z,1)}else L(1);else{var S=Cr(o)+4,U=r[S-4]|r[S-3]<<8,C=S+U;if(C>i){v&&L(0);break}h&&u(l+U),t.set(r.subarray(S,C),l),n.b=l+=U,n.p=o=C*8,n.f=s;continue}if(o>T){v&&L(0);break}}h&&u(l+131072);for(var er=(1<<w)-1,W=(1<<z)-1,V=o;;V=o){var B=p[mr(r,o)&er],N=B>>4;if(o+=B&15,o>T){v&&L(0);break}if(B||L(2),N<256)t[l++]=N;else if(N==256){V=o,p=null;break}else{var R=N-254;if(N>264){var D=N-257,M=cr[D];R=Y(r,o,(1<<M)-1)+Pr[D],o+=M}var J=m[mr(r,o)&W],rr=J>>4;J||L(3),o+=J&15;var E=dr[rr];if(rr>3){var M=pr[rr];E+=mr(r,o)&(1<<M)-1,o+=M}if(o>T){v&&L(0);break}h&&u(l+131072);var nr=l+R;if(l<E){var ur=a-E,lr=Math.min(E,nr);for(ur+l<0&&L(3);l<lr;++l)t[l]=e[ur+l]}for(;l<nr;++l)t[l]=t[l-E]}}n.l=p,n.p=V,n.b=l,n.f=s,p&&(s=1,n.m=w,n.d=m,n.n=z)}while(!s);return l!=t.length&&f?hr(t,0,l):t.subarray(0,l)},d=function(r,n,t){t<<=n&7;var e=n/8|0;r[e]|=t,r[e+1]|=t>>8},or=function(r,n,t){t<<=n&7;var e=n/8|0;r[e]|=t,r[e+1]|=t>>8,r[e+2]|=t>>16},xr=function(r,n){for(var t=[],e=0;e<r.length;++e)r[e]&&t.push({s:e,f:r[e]});var i=t.length,a=t.slice();if(!i)return{t:Nr,l:0};if(i==1){var f=new x(t[0].s+1);return f[t[0].s]=1,{t:f,l:1}}t.sort(function(C,I){return C.f-I.f}),t.push({s:-1,f:25001});var h=t[0],v=t[1],u=0,s=1,o=2;for(t[0]={s:-1,f:h.f+v.f,l:h,r:v};s!=i-1;)h=t[t[u].f<t[o].f?u++:o++],v=t[u!=s&&t[u].f<t[o].f?u++:o++],t[s++]={s:-1,f:h.f+v.f,l:h,r:v};for(var l=a[0].s,e=1;e<i;++e)a[e].s>l&&(l=a[e].s);var p=new k(l+1),m=Ur(t[s-1],p,0);if(m>n){var e=0,w=0,z=m-n,T=1<<z;for(a.sort(function(I,F){return p[F.s]-p[I.s]||I.f-F.f});e<i;++e){var O=a[e].s;if(p[O]>n)w+=T-(1<<m-p[O]),p[O]=n;else break}for(w>>=z;w>0;){var S=a[e].s;p[S]<n?w-=1<<n-p[S]++-1:++e}for(;e>=0&&w;--e){var U=a[e].s;p[U]==n&&(--p[U],++w)}m=n}return{t:new x(p),l:m}},Ur=function(r,n,t){return r.s==-1?Math.max(Ur(r.l,n,t+1),Ur(r.r,n,t+1)):n[r.s]=t},Br=function(r){for(var n=r.length;n&&!r[--n];);for(var t=new k(++n),e=0,i=r[0],a=1,f=function(v){t[e++]=v},h=1;h<=n;++h)if(r[h]==i&&h!=n)++a;else{if(!i&&a>2){for(;a>138;a-=138)f(32754);a>2&&(f(a>10?a-11<<5|28690:a-3<<5|12305),a=0)}else if(a>3){for(f(i),--a;a>6;a-=6)f(8304);a>2&&(f(a-3<<5|8208),a=0)}for(;a--;)f(i);a=1,i=r[h]}return{c:t.subarray(0,e),n}},sr=function(r,n){for(var t=0,e=0;e<n.length;++e)t+=r[e]*n[e];return t},Hr=function(r,n,t){var e=t.length,i=Cr(n+2);r[i]=e&255,r[i+1]=e>>8,r[i+2]=r[i]^255,r[i+3]=r[i+1]^255;for(var a=0;a<e;++a)r[i+a+4]=t[a];return(i+4+e)*8},Er=function(r,n,t,e,i,a,f,h,v,u,s){d(n,s++,t),++i[256];for(var o=xr(i,15),l=o.t,p=o.l,m=xr(a,15),w=m.t,z=m.l,T=Br(l),O=T.c,S=T.n,U=Br(w),C=U.c,I=U.n,F=new k(19),g=0;g<O.length;++g)++F[O[g]&31];for(var g=0;g<C.length;++g)++F[C[g]&31];for(var c=xr(F,7),Z=c.t,D=c.l,q=19;q>4&&!Z[Ar[q-1]];--q);var b=u+5<<3,H=sr(i,_)+sr(a,fr)+f,P=sr(i,l)+sr(a,w)+f+14+3*q+sr(F,Z)+2*F[16]+3*F[17]+7*F[18];if(v>=0&&b<=H&&b<=P)return Hr(n,s,r.subarray(v,v+u));var B,A,$,E;if(d(n,s,1+(P<H)),s+=2,P<H){B=Q(l,p,0),A=l,$=Q(w,z,0),E=w;var er=Q(Z,D,0);d(n,s,S-257),d(n,s+5,I-1),d(n,s+10,q-4),s+=14;for(var g=0;g<q;++g)d(n,s+3*g,Z[Ar[g]]);s+=3*q;for(var W=[O,C],V=0;V<2;++V)for(var N=W[V],g=0;g<N.length;++g){var R=N[g]&31;d(n,s,er[R]),s+=Z[R],R>15&&(d(n,s,N[g]>>5&127),s+=N[g]>>12)}}else B=br,A=_,$=rn,E=fr;for(var g=0;g<h;++g){var M=e[g];if(M>255){var R=M>>18&31;or(n,s,B[R+257]),s+=A[R+257],R>7&&(d(n,s,M>>23&31),s+=cr[R]);var J=M&31;or(n,s,$[J]),s+=E[J],J>3&&(or(n,s,M>>5&8191),s+=pr[J])}else or(n,s,B[M]),s+=A[M]}return or(n,s,B[256]),s+A[256]},an=new Dr([65540,131080,131088,131104,262176,1048704,1048832,2114560,2117632]),Nr=new x(0),on=function(r,n,t,e,i,a){var f=a.z||r.length,h=new x(e+f+5*(1+Math.ceil(f/7e3))+i),v=h.subarray(e,h.length-i),u=a.l,s=(a.r||0)&7;if(n){s&&(v[0]=a.r>>3);for(var o=an[n-1],l=o>>13,p=o&8191,m=(1<<t)-1,w=a.p||new k(32768),z=a.h||new k(m+1),T=Math.ceil(t/3),O=2*T,S=function(gr){return(r[gr]^r[gr+1]<<T^r[gr+2]<<O)&m},U=new Dr(25e3),C=new k(288),I=new k(32),F=0,g=0,c=a.i||0,Z=0,D=a.w||0,q=0;c+2<f;++c){var b=S(c),H=c&32767,P=z[b];if(w[H]=P,z[b]=H,D<=c){var B=f-c;if((F>7e3||Z>24576)&&(B>423||!u)){s=Er(r,v,0,U,C,I,g,Z,q,c-q,s),Z=F=g=0,q=c;for(var A=0;A<286;++A)C[A]=0;for(var A=0;A<30;++A)I[A]=0}var $=2,E=0,er=p,W=H-P&32767;if(B>2&&b==S(c-W))for(var V=Math.min(l,B)-1,N=Math.min(32767,c),R=Math.min(258,B);W<=N&&--er&&H!=P;){if(r[c+$]==r[c+$-W]){for(var M=0;M<R&&r[c+M]==r[c+M-W];++M);if(M>$){if($=M,E=W,M>V)break;for(var J=Math.min(W,M-2),rr=0,A=0;A<J;++A){var nr=c-W+A&32767,ur=w[nr],lr=nr-ur&32767;lr>rr&&(rr=lr,P=nr)}}}H=P,P=w[H],W+=H-P&32767}if(E){U[Z++]=268435456|Mr[$]<<18|Zr[E];var ir=Mr[$]&31,ar=Zr[E]&31;g+=cr[ir]+pr[ar],++C[257+ir],++I[ar],D=c+$,++F}else U[Z++]=r[c],++C[r[c]]}}for(c=Math.max(c,D);c<f;++c)U[Z++]=r[c],++C[r[c]];s=Er(r,v,u,U,C,I,g,Z,q,c-q,s),u||(a.r=s&7|v[s/8|0]<<3,s-=7,a.h=z,a.p=w,a.i=c,a.w=D)}else{for(var c=a.w||0;c<f+u;c+=65535){var tr=c+65535;tr>=f&&(v[s/8|0]=u,tr=f),s=Hr(v,s+1,r.subarray(c,tr))}a.i=f}return hr(h,0,e+Cr(s)+i)},sn=(function(){for(var r=new Int32Array(256),n=0;n<256;++n){for(var t=n,e=9;--e;)t=(t&1&&-306674912)^t>>>1;r[n]=t}return r})(),fn=function(){var r=-1;return{p:function(n){for(var t=r,e=0;e<n.length;++e)t=sn[t&255^n[e]]^t>>>8;r=t},d:function(){return~r}}};var hn=function(r,n,t,e,i){if(!i&&(i={l:1},n.dictionary)){var a=n.dictionary.subarray(-32768),f=new x(a.length+r.length);f.set(a),f.set(r,a.length),r=f,i.w=a.length}return on(r,n.level==null?6:n.level,n.mem==null?i.l?Math.ceil(Math.max(8,Math.min(13,Math.log(r.length)))*1.5):20:12+n.mem,t,e,i)},Rr=function(r,n){var t={};for(var e in r)t[e]=r[e];for(var e in n)t[e]=n[e];return t};var K=function(r,n){return r[n]|r[n+1]<<8},j=function(r,n){return(r[n]|r[n+1]<<8|r[n+2]<<16|r[n+3]<<24)>>>0},zr=function(r,n){return j(r,n)+j(r,n+4)*4294967296},G=function(r,n,t){for(;t;++n)r[n]=t,t>>>=8};function un(r,n){return hn(r,n||{},0,0)}function ln(r,n){return en(r,{i:2},n&&n.out,n&&n.dictionary)}var kr=function(r,n,t,e){for(var i in r){var a=r[i],f=n+i,h=e;Array.isArray(a)&&(h=Rr(e,a[1]),a=a[0]),a instanceof x?t[f]=[a,h]:(t[f+="/"]=[new x(0),h],kr(a,f,t,e))}},Gr=typeof TextEncoder<"u"&&new TextEncoder,Fr=typeof TextDecoder<"u"&&new TextDecoder,vn=0;try{Fr.decode(Nr,{stream:!0}),vn=1}catch{}var cn=function(r){for(var n="",t=0;;){var e=r[t++],i=(e>127)+(e>223)+(e>239);if(t+i>r.length)return{s:n,r:hr(r,t-1)};i?i==3?(e=((e&15)<<18|(r[t++]&63)<<12|(r[t++]&63)<<6|r[t++]&63)-65536,n+=String.fromCharCode(55296|e>>10,56320|e&1023)):i&1?n+=String.fromCharCode((e&31)<<6|r[t++]&63):n+=String.fromCharCode((e&15)<<12|(r[t++]&63)<<6|r[t++]&63):n+=String.fromCharCode(e)}};function vr(r,n){if(n){for(var t=new x(r.length),e=0;e<r.length;++e)t[e]=r.charCodeAt(e);return t}if(Gr)return Gr.encode(r);for(var i=r.length,a=new x(r.length+(r.length>>1)),f=0,h=function(s){a[f++]=s},e=0;e<i;++e){if(f+5>a.length){var v=new x(f+8+(i-e<<1));v.set(a),a=v}var u=r.charCodeAt(e);u<128||n?h(u):u<2048?(h(192|u>>6),h(128|u&63)):u>55295&&u<57344?(u=65536+(u&1047552)|r.charCodeAt(++e)&1023,h(240|u>>18),h(128|u>>12&63),h(128|u>>6&63),h(128|u&63)):(h(224|u>>12),h(128|u>>6&63),h(128|u&63))}return hr(a,0,f)}function Ir(r,n){if(n){for(var t="",e=0;e<r.length;e+=16384)t+=String.fromCharCode.apply(null,r.subarray(e,e+16384));return t}else{if(Fr)return Fr.decode(r);var i=cn(r),a=i.s,t=i.r;return t.length&&L(8),a}}var pn=function(r,n){return n+30+K(r,n+26)+K(r,n+28)},gn=function(r,n,t){var e=K(r,n+28),i=Ir(r.subarray(n+46,n+46+e),!(K(r,n+8)&2048)),a=n+46+e,f=j(r,n+20),h=t&&f==4294967295?yn(r,a):[f,j(r,n+24),j(r,n+42)],v=h[0],u=h[1],s=h[2];return[K(r,n+10),v,u,i,a+K(r,n+30)+K(r,n+32),s]},yn=function(r,n){for(;K(r,n)!=1;n+=4+K(r,n+2));return[zr(r,n+12),zr(r,n+4),zr(r,n+20)]},Tr=function(r){var n=0;if(r)for(var t in r){var e=r[t].length;e>65535&&L(9),n+=e+4}return n},Or=function(r,n,t,e,i,a,f,h){var v=e.length,u=t.extra,s=h&&h.length,o=Tr(u);G(r,n,f!=null?33639248:67324752),n+=4,f!=null&&(r[n++]=20,r[n++]=t.os),r[n]=20,n+=2,r[n++]=t.flag<<1|(a<0&&8),r[n++]=i&&8,r[n++]=t.compression&255,r[n++]=t.compression>>8;var l=new Date(t.mtime==null?Date.now():t.mtime),p=l.getFullYear()-1980;if((p<0||p>119)&&L(10),G(r,n,p<<25|l.getMonth()+1<<21|l.getDate()<<16|l.getHours()<<11|l.getMinutes()<<5|l.getSeconds()>>1),n+=4,a!=-1&&(G(r,n,t.crc),G(r,n+4,a<0?-a-2:a),G(r,n+8,t.size)),G(r,n+12,v),G(r,n+14,o),n+=16,f!=null&&(G(r,n,s),G(r,n+6,t.attrs),G(r,n+10,f),n+=14),r.set(e,n),n+=v,o)for(var m in u){var w=u[m],z=w.length;G(r,n,+m),G(r,n+2,z),r.set(w,n+4),n+=4+z}return s&&(r.set(h,n),n+=s),n},wn=function(r,n,t,e,i){G(r,n,101010256),G(r,n+8,t),G(r,n+10,t),G(r,n+12,e),G(r,n+16,i)};function Wr(r,n){n||(n={});var t={},e=[];kr(r,"",t,n);var i=0,a=0;for(var f in t){var h=t[f],v=h[0],u=h[1],s=u.level==0?0:8,o=vr(f),l=o.length,p=u.comment,m=p&&vr(p),w=m&&m.length,z=Tr(u.extra);l>65535&&L(11);var T=s?un(v,u):v,O=T.length,S=fn();S.p(v),e.push(Rr(u,{size:v.length,crc:S.d(),c:T,f:o,m,u:l!=f.length||m&&p.length!=w,o:i,compression:s})),i+=30+l+z+O,a+=76+2*(l+z)+(w||0)+O}for(var U=new x(a+22),C=i,I=a-i,F=0;F<e.length;++F){var o=e[F];Or(U,o.o,o,o.f,o.u,o.c.length);var g=30+o.f.length+Tr(o.extra);U.set(o.c,o.o+g),Or(U,i,o,o.f,o.u,o.c.length,o.o,o.m),i+=16+g+(o.m?o.m.length:0)}return wn(U,i,e.length,I,C),U}function Yr(r,n){for(var t={},e=r.length-22;j(r,e)!=101010256;--e)(!e||r.length-e>65558)&&L(13);var i=K(r,e+8);if(!i)return{};var a=j(r,e+16),f=a==4294967295||i==65535;if(f){var h=j(r,e-12);f=j(r,h)==101075792,f&&(i=j(r,h+32),a=j(r,h+48))}for(var v=n&&n.filter,u=0;u<i;++u){var s=gn(r,a,f),o=s[0],l=s[1],p=s[2],m=s[3],w=s[4],z=s[5],T=pn(r,z);a=w,(!v||v({name:m,size:l,originalSize:p,compression:o}))&&(o?o==8?t[m]=ln(r.subarray(T,T+l),{out:new x(p)}):L(14,"unknown compression type "+o):t[m]=hr(r,T,T+l))}return t}return Xr(mn);})();
+</script>
+<script>
+(() => {
+'use strict';
+// ---------- Rechenlogik (rein, ohne Oberfläche) ----------
+const mean = a => { a = a.filter(x => x != null); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
+const rund = x => x == null ? null : Math.round(x + 1e-9);
+// Wie in der Excel-Vorlage: Ø der Symbole zuerst auf 2 Stellen runden, dann Ø ÷ 4 × 15
+const obsMean = obs => { const m = mean(obs || []); return m == null ? null : Math.round(m * 100 + 1e-7) / 100; };
+const tendenz = obs => { const m = obsMean(obs); return m == null ? null : m / 4 * 15; };
+const note = np => { np = rund(np); return np == null ? null : np >= 13 ? 1 : np >= 10 ? 2 : np >= 7 ? 3 : np >= 4 ? 4 : np >= 1 ? 5 : 6; };
+function rechne(c, h, sid) {
+  const H = c.hj[h];
+  const q = H.q.map(Q => { const auto = rund(tendenz(Q.obs[sid])), man = Q.man[sid]; return { auto, man: man != null, np: man != null ? man : auto }; });
+  const kl = Array.from({ length: H.kl }, (_, i) => { const v = (H.kn[sid] || [])[i]; return v == null ? null : v; });
+  const mm = mean(q.map(x => x.np)), klD = mean(kl), a = c.anteil / 100;
+  return { q, mm, kl, klD, ges: mm == null ? null : klD == null ? mm : klD * a + mm * (1 - a), hj: H.note[sid] == null ? null : H.note[sid] };
+}
+// ---------- Excel lesen ----------
+const colNr = s => [...s].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+const colName = n => { let s = ''; while (n > 0) { n--; s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26); } return s; };
+function readXlsx(u8) {
+  const z = fflate.unzipSync(u8, { filter: f => /\.(xml|rels)$/i.test(f.name) && f.originalSize < 6e7 });
+  const xml = p => { const k = Object.keys(z).find(n => n.toLowerCase() === p.toLowerCase()); return k ? new DOMParser().parseFromString(fflate.strFromU8(z[k]), 'application/xml') : null; };
+  const all = (n, t) => n ? [...n.getElementsByTagNameNS('*', t)] : [];
+  const wb = xml('xl/workbook.xml'); if (!wb) throw new Error('keine Excel-Arbeitsmappe');
+  const txt = n => all(n, 't').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const ss = all(xml('xl/sharedStrings.xml'), 'si').map(txt);
+  const rel = {}; all(xml('xl/_rels/workbook.xml.rels'), 'Relationship').forEach(r => rel[r.getAttribute('Id')] = r.getAttribute('Target'));
+  return all(wb, 'sheet').map(s => {
+    const id = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || s.getAttribute('r:id');
+    let p = rel[id] || ''; p = p[0] === '/' ? p.slice(1) : 'xl/' + p;
+    const g = {}; let r = 0;
+    all(xml(p), 'row').forEach(row => {
+      r = +row.getAttribute('r') || r + 1; let c = 0;
+      all(row, 'c').forEach(x => {
+        const ref = x.getAttribute('r'); c = ref ? colNr(ref.replace(/\d+/g, '')) : c + 1;
+        const t = x.getAttribute('t'), v = all(x, 'v')[0], f = all(x, 'f').length > 0;
+        let w = t === 'inlineStr' ? txt(x) : v ? v.textContent : null;
+        if (w == null || t === 'e') return;
+        if (t === 's') w = ss[+w] || ''; else if (t !== 'str' && t !== 'inlineStr' && t !== 'b') w = +w;
+        if (typeof w === 'string') { w = w.replace(/\s+/g, ' ').trim(); if (!w) return; }
+        (g[r] = g[r] || {})[c] = { v: w, f };
+      });
+    });
+    return { name: s.getAttribute('name') || '', g };
+  });
+}
+const SYM = ['--', '-', 'o', '+', '++'];
+function symP(v) {
+  if (typeof v !== 'string') return null;
+  const i = SYM.indexOf(v.replace(/\s/g, '').replace(/—/g, '--').replace(/[–−‐‑]/g, '-').replace(/[O○◯0]/g, 'o').toLowerCase());
+  return i < 0 ? null : i;
+}
+const npVal = v => { if (typeof v === 'string' && /^\d{1,2}$/.test(v)) v = +v; return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 15 ? v : null; };
+function weekLabel(v) {
+  if (typeof v !== 'number') return String(v).slice(0, 12);
+  if (v > 30000) { const d = new Date(Math.round((v - 25569) * 864e5)); return String(d.getUTCDate()).padStart(2, '0') + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.'; }
+  return v >= 1 && v <= 53 ? 'KW ' + v : String(v);
+}
+// Liest die Notenliste-Vorlage: Blatt „Notenliste“ (Namen, Klausuren, Note HJ, Klausuranteil) und die
+// Beobachtungsblätter (Symbole). Spalten werden an den Überschriften erkannt, Personen an der Zeilennummer.
+function parseNoten(sheets, fileName) {
+  if (sheets.some(sh => Object.values(sh.g).some(r => { const t = Object.values(r).map(x => x.v); return t.includes('Praxis') && t.includes('Somi'); }))) return { lk: true };
+  const c = newCourse(fileName.replace(/\.xls[xm]?$/i, '').replace(/_/g, ' ').slice(0, 40)), info = { sym: 0, weird: [], cmp: 0, diff: [], cmpG: 0, diffG: [], noName: 0, kl: [0, 0] };
+  const at = (g, r, k) => g[r] && g[r][k] ? g[r][k].v : null, keys = o => Object.keys(o).map(Number).sort((a, b) => a - b);
+  const wk = v => { const m = typeof v === 'string' && /^W(?:oche)?\.?\s*([1-8])$/i.exec(v); return m ? +m[1] : 0; };
+  const isName = v => typeof v === 'string' && /\p{L}/u.test(v), full = (n, v) => [n, v].filter(isName).join(', ');
+  const P = []; // je Person: Name + Werte
+  const per = i => P[i] = P[i] || { name: '', obs: {}, auto: {}, man: {}, kn: [[], []], note: [null, null], ges: [null, null] };
+  let list = null; const beob = [];
+  for (const sh of sheets) {
+    const g = sh.g, rows = keys(g), hw = rows.find(r => Object.values(g[r]).filter(x => wk(x.v)).length >= 2);
+    if (hw) { beob.push({ sh, g, rows, hr: hw }); continue; }
+    const hn = rows.find(r => Object.values(g[r]).some(x => /^Klausur\s*[1-3Ø]|^Note\s*HJ|^MM\s*\d/i.test(x.v)));
+    if (hn && !list) list = { sh, g, rows, hr: hn };
+  }
+  if (!list && !beob.length) return null;
+  // Kopfdaten aus den Titelzeilen
+  const titles = [list, ...beob].filter(Boolean).flatMap(b => b.rows.filter(r => r < b.hr).flatMap(r => Object.values(b.g[r]).map(x => String(x.v))));
+  for (const t of titles) {
+    let m = /20\d\d\s*[\/\-–]\s*(?:20)?\d\d/.exec(t); if (m) c.jahr = m[0].replace(/\s/g, '').replace(/[-–]/, '/').replace(/\/20(\d\d)$/, '/$1');
+    m = /Kurs\s+([^·]+)/.exec(t); if (m && !info.name) info.name = c.name = m[1].trim().slice(0, 60);
+    m = /^Notenliste\s+(.+?)\s*[–·]/.exec(t); if (m) c.fach = m[1].slice(0, 60);
+  }
+  const colsOf = (g, hr) => { let nn = 1, vn = 0; for (const k of keys(g[hr])) { const t = String(at(g, hr, k)); if (/^vorname/i.test(t)) vn = k; else if (/^(nach)?name/i.test(t)) nn = k; } return [nn, vn]; };
+  if (list) {
+    const { g, rows, hr, sh } = list, [nn, vn] = colsOf(g, hr), C = []; let h = 0, mq = 0;
+    for (const k of keys(g[hr])) {
+      const t = String(at(g, hr, k)); let m;
+      if (/^MM\s*\d|^MM\s*Q/i.test(t)) { if (mq === 2) { h = 1; mq = 0; } C.push({ k, t: 'mm', h, q: mq++ }); }
+      else if ((m = /^Klausur\s*([1-3])$/i.exec(t))) C.push({ k, t: 'kl', h, i: +m[1] - 1 });
+      else if (/^Gesamt/i.test(t)) C.push({ k, t: 'ges', h });
+      else if (/^Note\s*HJ/i.test(t)) { C.push({ k, t: 'note', h }); }
+    }
+    const foot = rows.find(r => r > hr && [nn, vn].some(k => /schnitt|^Hinweis|^Anteil/i.test(at(g, r, k) || ''))) || Infinity;
+    for (const r of rows) {
+      if (r <= hr || r >= foot) continue;
+      const i = r - hr - 1, p = per(i); p.name = full(at(g, r, nn), vn && at(g, r, vn));
+      for (const x of C) {
+        const cell = g[r][x.k]; if (!cell) continue; const v = npVal(cell.v);
+        if (x.t === 'ges') { if (typeof cell.v === 'number') p.ges[x.h] = cell.v; continue; }
+        if (x.t === 'mm' && cell.f) continue;
+        if (v == null) { info.weird.push(`${sh.name} ${colName(x.k)}${r}: ${cell.v}`); continue; }
+        if (x.t === 'mm') p.man[x.h + '' + x.q] = v; else if (x.t === 'kl') p.kn[x.h][x.i] = v; else p.note[x.h] = v;
+      }
+    }
+    for (const r of rows) for (const k of keys(g[r])) if (/Anteil\s*Klausur|Klausuranteil/i.test(at(g, r, k) || '')) { const v = keys(g[r]).filter(j => j > k).map(j => at(g, r, j)).find(x => typeof x === 'number'); if (v >= 0 && v <= 1) c.anteil = Math.round(v * 100); }
+  }
+  beob.forEach((b, bi) => {
+    const { g, rows, hr, sh } = b, [nn, vn] = colsOf(g, hr), cols = keys(g[hr]);
+    const top = [sh.name, ...rows.filter(r => r < hr).flatMap(r => Object.values(g[r]).map(x => String(x.v)))].join(' '), hm = /([12])\.\s*(?:HJ|Halbjahr)/i.exec(top), h = hm ? +hm[1] - 1 : bi % 2;
+    const runs = []; let last = 9; cols.forEach(k => { const w = wk(at(g, hr, k)); if (!w) return; if (w <= last) runs.push({}); runs[runs.length - 1][w] = k; last = w; });
+    const tc = cols.filter(k => /^Tendenz/i.test(at(g, hr, k)));
+    // Unter der Kopfzeile steht die KW-/Datumszeile (auch wenn sie leer ist), außer dort steht schon eine Person
+    const nx = g[hr + 1] || {}, start = isName((nx[nn] || {}).v) || runs.some(R => Object.values(R).some(k => symP((nx[k] || {}).v) != null)) ? hr + 1 : hr + 2;
+    runs.slice(0, 2).forEach((R, q) => {
+      if (start === hr + 2) for (let w = 1; w <= 8; w++) { const v = at(g, hr + 1, R[w]); if (v != null) c.hj[h].q[q].lab[w - 1] = weekLabel(v); }
+      for (const r of rows) {
+        if (r < start || (list && r - start > 200)) continue;
+        const nm = full(at(g, r, nn), vn && at(g, r, vn)), o = Array(8).fill(null); let any = false;
+        for (let w = 1; w <= 8; w++) { const v = R[w] ? at(g, r, R[w]) : null; if (v == null) continue; const s = symP(v); if (s == null) info.weird.push(`${sh.name} ${colName(R[w])}${r}: ${v}`); else { o[w - 1] = s; any = true; info.sym++; } }
+        const cell = tc[q] && g[r][tc[q]]; if (!any && !cell && (list || !nm)) continue;
+        const p = per(r - start); if (!p.name) p.name = nm;
+        if (any) p.obs[h + '' + q] = o;
+        if (!cell || typeof cell.v !== 'number') continue;
+        const a = rund(tendenz(o));
+        if (!cell.f && npVal(cell.v) != null && cell.v !== a) { if (p.man[h + '' + q] == null) p.man[h + '' + q] = cell.v; }
+        else { info.cmp++; if (cell.v !== a) info.diff.push(`${sh.name} ${colName(tc[q])}${r}: Excel ${cell.v}, App ${a}`); }
+      }
+    });
+  });
+  P.forEach((p, i) => {
+    const data = Object.keys(p.obs).length || Object.keys(p.man).length || p.kn.flat().some(x => x != null) || p.note.some(x => x != null);
+    if (!p.name && !data) return;
+    if (!p.name) { p.name = 'Person ' + (i + 1); info.noName++; }
+    const s = { id: uid(), name: p.name }; p.sid = s.id; c.students.push(s);
+    [0, 1].forEach(h => {
+      [0, 1].forEach(q => { const k = h + '' + q; if (p.obs[k]) c.hj[h].q[q].obs[s.id] = p.obs[k]; if (p.man[k] != null) c.hj[h].q[q].man[s.id] = p.man[k]; });
+      const kn = [0, 1, 2].map(j => p.kn[h][j] == null ? null : p.kn[h][j]), n = kn.reduce((m, v, j) => v != null ? j + 1 : m, 0);
+      if (n) { c.hj[h].kn[s.id] = kn; info.kl[h] = Math.max(info.kl[h], n); }
+      if (p.note[h] != null) c.hj[h].note[s.id] = p.note[h];
+    });
+  });
+  c.hj.forEach((H, i) => { if (info.kl[i]) H.kl = info.kl[i]; });
+  P.forEach(p => { if (p.sid) [0, 1].forEach(h => { if (p.ges[h] == null) return; const a = rechne(c, h, p.sid).ges; info.cmpG++; if (a == null || Math.abs(a - p.ges[h]) > 0.005) info.diffG.push(`${p.name}, ${h + 1}. HJ: Excel ${p.ges[h]}, App ${a}`); }); });
+  return { c, info };
+}
+
+// ---------- Excel schreiben (Aufbau der Vorlage: Notenliste, Beobachtung 1./2. HJ, Legende) ----------
+const FARBEN = ['FFE06666', 'FFF8CBAD', 'FFFFF2CC', 'FFC6E9C9', 'FF63BE7B']; // -- - o + ++
+const BEDEUTUNG = ['Keine Wortmeldung, unaufmerksam / nicht bei der Sache', 'Keine Wortmeldung, aber aufmerksam', 'Beteiligt, aber oberflächlich, unsicher oder fachlich falsch', 'Aktive, sachlich richtige Beteiligung', 'Sehr aktiv, differenziert – weiterführende Beiträge, eigene Fragen, Transfer'];
+function writeXlsx(c) {
+  const X = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const reg = first => { const a = [...first]; return { a, i: x => { let n = a.indexOf(x); if (n < 0) n = a.push(x) - 1; return n; } }; };
+  const strs = reg([]), fonts = reg([]), fills = reg(['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>']);
+  const brd = s => `<border>${['left', 'right', 'top', 'bottom'].map(b => s ? `<${b} style="${s}"><color rgb="FF808080"/></${b}>` : `<${b}/>`).join('')}<diagonal/></border>`, borders = reg([brd('')]), xfs = reg([]);
+  const st = o => xfs.i(`<xf numFmtId="${o.n || 0}" fontId="${fonts.i(`<font>${o.b ? '<b/>' : ''}<sz val="${o.z || 10}"/><color rgb="${o.c || 'FF000000'}"/><name val="Arial"/><family val="2"/></font>`)}" fillId="${o.f ? fills.i(`<fill><patternFill patternType="solid"><fgColor rgb="${o.f}"/><bgColor indexed="64"/></patternFill></fill>`) : 0}" borderId="${o.r ? borders.i(brd(o.r)) : 0}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment${o.h ? ` horizontal="${o.h}"` : ''}${o.r ? ' vertical="center"' : ''}${o.w ? ' wrapText="1"' : ''}/></xf>`);
+  st({});
+  const ce = { h: 'center', r: 'hair' }, GR = 'FFF2F2F2', KO = 'FFE3F0E8';
+  const F = { title: st({ b: 1, z: 14, c: 'FF2E6B4F' }), hint: st({ z: 9, c: 'FF444444' }), hintW: st({ z: 9, c: 'FF444444', w: 1 }), band: st({ ...ce, b: 1, c: 'FFFFFFFF', f: 'FF4F8F6F' }), head: st({ ...ce, b: 1, z: 9, f: KO, w: 1 }), headL: st({ ...ce, h: 'left', b: 1, f: KO }), kw: st({ ...ce, z: 8 }),
+    name: st({ h: 'left', r: 'thin' }), inp: st({ ...ce, n: 1 }), hj: st({ ...ce, n: 1, b: 1 }), g0: st({ ...ce, f: GR, n: 1 }), gC: st({ ...ce, f: GR }), g2: st({ ...ce, f: GR, n: 2 }), gB: st({ ...ce, f: GR, n: 1, b: 1 }), man: st({ ...ce, f: 'FFFFD699', n: 1, b: 1 }), ges: st({ ...ce, f: 'FFFFE699', n: 2, b: 1 }), foot: st({ ...ce, f: KO, n: 2, b: 1 }), b: st({ b: 1 }), t: st({}), pc: st({ ...ce, b: 1, f: 'FFFFFF99', n: 9 }), leg: FARBEN.map(f => st({ ...ce, b: 1, f })), txtL: st({ h: 'left', r: 'hair' }), sym: st(ce) };
+  const N = Math.max(30, c.students.length), S1 = 4, B1 = 6, K = colName, fach = c.fach || '';
+  const E = c.students.map(s => [0, 1].map(h => rechne(c, h, s.id))), num = x => x == null ? '' : x;
+  const mk = () => { const rows = {}; return { rows, put: (r, k, v, s, f) => { (rows[r] = rows[r] || {})[k] = { v, s, f }; } }; };
+  const xmlSheet = (o) => {
+    const data = Object.keys(o.rows).map(Number).sort((a, b) => a - b).map(r => `<row r="${r}"${o.ht && o.ht[r] ? ` ht="${o.ht[r]}" customHeight="1"` : ''}>` + Object.keys(o.rows[r]).map(Number).sort((a, b) => a - b).map(k => {
+      const { v, s, f } = o.rows[r][k], ref = K(k) + r;
+      if (f) return typeof v === 'string' ? `<c r="${ref}" s="${s}" t="str"><f>${X(f)}</f><v>${X(v)}</v></c>` : `<c r="${ref}" s="${s}"><f>${X(f)}</f><v>${v}</v></c>`;
+      return v == null || v === '' ? `<c r="${ref}" s="${s}"/>` : typeof v === 'number' ? `<c r="${ref}" s="${s}"><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="s"><v>${strs.i(v)}</v></c>`;
+    }).join('') + '</row>').join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"${o.first ? ' tabSelected="1"' : ''}>${o.split ? `<pane xSplit="2" ySplit="${o.split}" topLeftCell="C${o.split + 1}" activePane="bottomRight" state="frozen"/>` : ''}</sheetView></sheetViews><cols>${o.cols.map(([a, b, w]) => `<col min="${a}" max="${b}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData>${o.merge ? `<mergeCells count="${o.merge.length}">${o.merge.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}${o.cf ? `<conditionalFormatting sqref="${o.cf}">${SYM.map((s, i) => `<cfRule type="cellIs" dxfId="${i}" priority="${i + 1}" operator="equal"><formula>"${s}"</formula></cfRule>`).join('')}</conditionalFormatting>` : ''}${o.dv ? `<dataValidations count="1">${o.dv}</dataValidations>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  };
+  // Blatt 1: Notenliste
+  const L = mk(), foot = S1 + N, wt = foot + 3; let k = 3; const H = c.hj.map(h => { const o = { m: [k, k + 1], mm: k + 2, k0: k + 3, n: h.kl }; k += 3 + h.kl; if (h.kl) o.kd = k++; o.g = k++; o.hj = k++; return o; }), lastC = k - 1;
+  L.put(1, 1, `Notenliste ${fach ? fach + ' ' : ''}– Kurs ${c.name}${c.jahr ? ' · Schuljahr ' + c.jahr : ''}`, F.title);
+  L.put(3, 1, 'Name', F.headL); L.put(3, 2, 'Vorname', F.headL);
+  const wtRef = `$D$${wt}`, merge = [`A1:${K(lastC)}1`], npR = [];
+  H.forEach((o, h) => {
+    for (let j = o.m[0]; j <= o.hj; j++) L.put(2, j, null, F.band); L.put(2, o.m[0], `${h + 1}. Halbjahr`, F.band); merge.push(`${K(o.m[0])}2:${K(o.hj)}2`);
+    o.m.forEach((m, q) => L.put(3, m, `MM ${h * 2 + q + 1}. Q`, F.head)); L.put(3, o.mm, 'MM Ø', F.head);
+    for (let i = 0; i < o.n; i++) L.put(3, o.k0 + i, 'Klausur ' + (i + 1), F.head); if (o.kd) L.put(3, o.kd, 'Klausur Ø', F.head);
+    L.put(3, o.g, 'Gesamt (Vorschlag)', F.head); L.put(3, o.hj, 'Note HJ', F.head);
+    if (o.n) npR.push(`${K(o.k0)}${S1}:${K(o.k0 + o.n - 1)}${foot - 1}`); npR.push(`${K(o.hj)}${S1}:${K(o.hj)}${foot - 1}`);
+  });
+  for (let i = 0; i < N; i++) {
+    const r = S1 + i, s = c.students[i], [nn, ...vn] = s ? s.name.split(',') : ['']; L.put(r, 1, nn.trim(), F.name); L.put(r, 2, vn.join(',').trim(), F.name);
+    H.forEach((o, h) => {
+      const e = s && E[i][h], C = j => K(j) + r, bl = `'Beobachtung ${h + 1}. HJ'!`;
+      o.m.forEach((m, q) => { const x = e && e.q[q]; if (x && x.man) L.put(r, m, x.np, F.man); else { const src = `${bl}${q ? 'H' : 'E'}${B1 + i}`; L.put(r, m, x ? num(x.np) : '', F.g0, `IF(${src}="","",${src})`); } });
+      L.put(r, o.mm, e ? num(e.mm) : '', F.g2, `IF(COUNT(${C(o.m[0])},${C(o.m[1])})=0,"",AVERAGE(${C(o.m[0])},${C(o.m[1])}))`);
+      for (let j = 0; j < o.n; j++) L.put(r, o.k0 + j, e ? e.kl[j] : null, F.inp);
+      if (o.kd) { const rg = `${C(o.k0)}:${C(o.k0 + o.n - 1)}`; L.put(r, o.kd, e ? num(e.klD) : '', F.g2, `IF(COUNT(${rg})=0,"",AVERAGE(${rg}))`); }
+      const mm = C(o.mm), kd = o.kd && C(o.kd);
+      L.put(r, o.g, e ? num(e.ges) : '', F.ges, kd ? `IF(${mm}="","",IF(${kd}="",${mm},${mm}*(1-${wtRef})+${kd}*${wtRef}))` : `IF(${mm}="","",${mm})`);
+      L.put(r, o.hj, e ? e.hj : null, F.hj);
+    });
+  }
+  L.put(foot, 2, 'Kursschnitt', F.foot);
+  for (let j = 3; j <= lastC; j++) { const vals = c.students.map((_, i) => { const v = L.rows[S1 + i][j].v; return typeof v === 'number' ? v : null; }), rg = `${K(j)}${S1}:${K(j)}${foot - 1}`; L.put(foot, j, num(mean(vals)), F.foot, `IFERROR(AVERAGE(${rg}),"")`); }
+  L.put(wt, 1, 'Anteil Klausur an der Gesamtnote:', F.b); L.put(wt, 4, c.anteil / 100, F.pc); L.put(wt, 5, '← Standard: 50 % Klausur, 50 % mündliche Mitarbeit (MM). Nur bei Bedarf ändern.', F.hint);
+  L.put(wt + 2, 1, 'Hinweise:', F.b);
+  ['Namen nur hier eintragen – die Beobachtungsbögen übernehmen sie automatisch. Weiße Felder werden eingetragen, graue und gelbe rechnen.', 'MM n. Q = Tendenz (0–15 Punkte) aus den 8 Beobachtungen des Quartals (Blatt "Beobachtung"). Orange = manuell gesetzt (Formel überschrieben).', 'MM Ø = Mittel der beiden Quartals-MM. Klausuren = Notenpunkte (0–15); Klausur Ø = Mittel der eingetragenen Klausuren.', `Gesamt (Vorschlag): Ist eine Klausur eingetragen, zählt sie ${c.anteil} % und die MM (beide Quartale zusammen) ${100 - c.anteil} %. Ohne Klausur zählt nur die MM.`, '„Note HJ“ selbst in ganzen Notenpunkten festsetzen – der Vorschlag ist ein rechnerischer Anhaltspunkt, die Entwicklung im Halbjahr fließt mit ein.'].forEach((t, i) => L.put(wt + 3 + i, 1, t, F.hint));
+  const out = [xmlSheet({ rows: L.rows, first: 1, split: 3, cols: [[1, 1, 18], [2, 2, 14], [3, lastC, 10.5]], ht: { 1: 18, 2: 18, 3: 30 }, merge, dv: `<dataValidation type="whole" allowBlank="1" showErrorMessage="1" sqref="${npR.join(' ')}"><formula1>0</formula1><formula2>15</formula2></dataValidation>` })];
+  // Blätter 2 und 3: Beobachtungen
+  c.hj.forEach((HJ, h) => {
+    const B = mk(), rg = q => q ? ['Q', 'X'] : ['I', 'P'], last = B1 + N - 1;
+    B.put(1, 1, `Mündliche Mitarbeit ${fach ? fach + ' ' : ''}– ${h + 1}. Halbjahr · Kurs ${c.name}`, F.title);
+    B.put(2, 1, 'Pro Quartal 8 Beobachtungen (Wochen): Symbol per Dropdown eintragen (++ / + / o / - / --, siehe Blatt "Legende"). Zeile 5: KW oder Datum (optional). Nur ausgefüllte Zellen zählen – nicht jede Woche muss jede Person eingetragen sein.', F.hintW);
+    for (let j = 3; j <= 24; j++) { B.put(3, j, null, F.band); B.put(4, j, null, F.head); B.put(5, j, null, j < 9 ? F.head : F.kw); }
+    B.put(4, 1, 'Name', F.headL); B.put(4, 2, 'Vorname', F.headL); B.put(5, 1, null, F.headL); B.put(5, 2, null, F.headL);
+    [0, 1].forEach(q => { const n = h * 2 + q + 1, a = 3 + 3 * q, w = 9 + 8 * q; B.put(3, a, n + '. Quartal: Auswertung', F.band); B.put(3, w, n + '. Quartal: 8 Beobachtungen', F.band); ['Anzahl', 'Ø (0–4)', 'Tendenz (0–15 P.)'].forEach((t, i) => B.put(4, a + i, t, F.head)); for (let j = 0; j < 8; j++) { B.put(4, w + j, 'W ' + (j + 1), F.head); B.put(5, w + j, HJ.q[q].lab[j] || null, F.kw); } });
+    for (let i = 0; i < N; i++) {
+      const r = B1 + i, s = c.students[i], nr = S1 + i;
+      ['A', 'B'].forEach((x, j) => B.put(r, j + 1, L.rows[nr][j + 1].v, F.name, `IF(Notenliste!${x}${nr}="","",Notenliste!${x}${nr})`));
+      [0, 1].forEach(q => {
+        const o = (s && HJ.q[q].obs[s.id]) || [], [x, y] = rg(q), R = `${x}${r}:${y}${r}`, a = 3 + 3 * q, cnt = o.filter(v => v != null).length, m = obsMean(o), t = rund(tendenz(o)), ci = z => `COUNTIF(${R},"${z}")`, all = ['++', '+', 'o', '-', '--'].map(ci).join('+');
+        B.put(r, a, cnt || '', F.gC, `IF(${all}=0,"",${all})`);
+        B.put(r, a + 1, num(m), F.g2, `IF(${K(a)}${r}="","",ROUND((4*${ci('++')}+3*${ci('+')}+2*${ci('o')}+${ci('-')})/${K(a)}${r},2))`);
+        B.put(r, a + 2, num(t), F.gB, `IF(${K(a + 1)}${r}="","",ROUND(${K(a + 1)}${r}/4*15,0))`);
+        for (let j = 0; j < 8; j++) B.put(r, 9 + 8 * q + j, o[j] == null ? null : SYM[o[j]], F.sym);
+      });
+    }
+    const area = `I${B1}:X${last}`;
+    out.push(xmlSheet({ rows: B.rows, split: 5, cols: [[1, 1, 18], [2, 2, 14], [3, 8, 9], [9, 24, 6.5]], ht: { 1: 18, 2: 26, 3: 20, 4: 24, 5: 15 }, merge: ['A1:X1', 'A2:X2', 'C3:E3', 'F3:H3', 'I3:P3', 'Q3:X3', ...['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(x => `${x}4:${x}5`)], cf: area, dv: `<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${area}"><formula1>"++,+,o,-,--"</formula1></dataValidation>` }));
+  });
+  // Blatt 4: Legende
+  const G = mk(); G.put(1, 1, 'Legende – Symbole, Punkte & Berechnung', F.title); ['Symbol', 'Bedeutung', 'Punkte (0–4)'].forEach((t, i) => G.put(3, i + 1, t, F.headL));
+  [4, 3, 2, 1, 0].forEach((p, i) => { G.put(4 + i, 1, SYM[p], F.leg[p]); G.put(4 + i, 2, BEDEUTUNG[p], F.txtL); G.put(4 + i, 3, p, F.sym); });
+  G.put(10, 1, 'So wird gerechnet:', F.b);
+  ['1. Quartal: Ø der Symbole (0–4) → Tendenz = Ø ÷ 4 × 15, gerundet = MM des Quartals (Notenpunkte 0–15).', '2. Halbjahr: MM Ø = Mittel der beiden Quartals-MM.', `3. Mit Klausur: Gesamt = ${c.anteil} % Klausur Ø + ${100 - c.anteil} % MM Ø. Ohne Klausur: Gesamt = MM Ø.`, `4. Der Klausuranteil steht in der Notenliste (Zelle D${wt}) und kann dort geändert werden.`, 'Der Wert ist ein rechnerischer Anhaltspunkt für die Oberstufen-Punkteskala – er ersetzt nicht die pädagogische Gesamteinschätzung.'].forEach((t, i) => G.put(11 + i, 1, t, F.t));
+  out.push(xmlSheet({ rows: G.rows, cols: [[1, 1, 10], [2, 2, 80], [3, 3, 13]], ht: { 1: 18 } }));
+
+  const T = 'application/vnd.openxmlformats-officedocument.spreadsheetml.', RL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PK = 'http://schemas.openxmlformats.org/package/2006/', NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', D = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', wrap = (t, a) => `<${t} count="${a.length}">${a.join('')}</${t}>`;
+  const names = ['Notenliste', 'Beobachtung 1. HJ', 'Beobachtung 2. HJ', 'Legende'];
+  const files = {
+    '[Content_Types].xml': `${D}<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${T}sheet.main+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${T}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${T}styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${T}sharedStrings+xml"/></Types>`,
+    '_rels/.rels': `${D}<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${RL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    'xl/workbook.xml': `${D}<workbook xmlns="${NS}" xmlns:r="${RL}"><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Notenliste!$1:$3</definedName><definedName name="_xlnm.Print_Titles" localSheetId="1">'Beobachtung 1. HJ'!$1:$5</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">'Beobachtung 2. HJ'!$1:$5</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${D}<Relationships xmlns="${PK}relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${RL}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId5" Type="${RL}/styles" Target="styles.xml"/><Relationship Id="rId6" Type="${RL}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`,
+    'xl/styles.xml': `${D}<styleSheet xmlns="${NS}">${wrap('fonts', fonts.a)}${wrap('fills', fills.a)}${wrap('borders', borders.a)}<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>${wrap('cellXfs', xfs.a)}<cellStyles count="1"><cellStyle name="Standard" xfId="0" builtinId="0"/></cellStyles>${wrap('dxfs', FARBEN.map(f => `<dxf><fill><patternFill patternType="solid"><fgColor rgb="${f}"/><bgColor rgb="${f}"/></patternFill></fill></dxf>`))}</styleSheet>`,
+    'xl/sharedStrings.xml': `${D}<sst xmlns="${NS}" uniqueCount="${strs.a.length}">${strs.a.map(s => `<si><t xml:space="preserve">${X(s)}</t></si>`).join('')}</sst>`
+  };
+  out.forEach((s, i) => files[`xl/worksheets/sheet${i + 1}.xml`] = s);
+  return fflate.zipSync(Object.fromEntries(Object.entries(files).map(([n, v]) => [n, fflate.strToU8(v)])));
+}
+// ---------- Datenmodell ----------
+const KEY = 'notensheet-v1', VER = '1.1', TAG = 864e5;
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const de = (x, n = 2) => x == null ? '' : x.toLocaleString('de-DE', { maximumFractionDigits: n });
+const DISP = ['−−', '−', 'o', '+', '++'];
+function schuljahr() { const d = new Date(), y = d.getFullYear() - (d.getMonth() < 7 ? 1 : 0); return y + '/' + String(y + 1).slice(2); }
+const newHj = () => ({ kl: 1, kn: {}, note: {}, q: [0, 1].map(() => ({ lab: Array(8).fill(''), obs: {}, man: {}, weitere: [] })), weitere: [] });
+// weitere (je Quartal und je Halbjahr) und typ sind Platzhalter: „Weitere SoMi“, Praxis im Sport-LK (Praxis zählt dort je Quartal zur SoMi)
+const newCourse = (name, fach = '', jahr = schuljahr()) => ({ id: uid(), typ: 'standard', name, fach, jahr, anteil: 50, students: [], hj: [newHj(), newHj()], ui: { hj: new Date().getMonth() >= 1 && new Date().getMonth() < 7 ? 1 : 0, q: 0, w: 0 } });
+// Alles, was von außen kommt (Speicher, Sicherung), wird hier geprüft und neu aufgebaut
+function fixCourse(x) {
+  if (!x || typeof x !== 'object') return null;
+  const c = newCourse(String(x.name || 'Kurs').slice(0, 60), String(x.fach || '').slice(0, 60), String(x.jahr || '').slice(0, 20)), int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b ? v : null;
+  const okId = i => typeof i === 'string' && /^[a-z0-9]{4,40}$/.test(i); if (okId(x.id)) c.id = x.id; if (typeof x.typ === 'string') c.typ = x.typ;
+  const an = int(x.anteil, 0, 100); if (an != null) c.anteil = an;
+  const seen = new Set(); (Array.isArray(x.students) ? x.students : []).forEach(s => { if (s && okId(s.id) && !seen.has(s.id)) { seen.add(s.id); c.students.push({ id: s.id, name: String(s.name || '?').slice(0, 80) }); } });
+  [0, 1].forEach(h => {
+    const a = (x.hj || [])[h] || {}, H = c.hj[h], k = int(a.kl, 0, 3); if (k != null) H.kl = k; if (Array.isArray(a.weitere)) H.weitere = a.weitere;
+    seen.forEach(id => { const kn = (a.kn || {})[id]; if (Array.isArray(kn)) H.kn[id] = [0, 1, 2].map(i => int(kn[i], 0, 15)); const n = int((a.note || {})[id], 0, 15); if (n != null) H.note[id] = n; });
+    [0, 1].forEach(q => { const b = (a.q || [])[q] || {}, Q = H.q[q]; if (Array.isArray(b.weitere)) Q.weitere = b.weitere; Q.lab = Q.lab.map((_, i) => String((b.lab || [])[i] || '').slice(0, 12)); seen.forEach(id => { const o = (b.obs || {})[id]; if (Array.isArray(o)) Q.obs[id] = Q.lab.map((_, i) => int(o[i], 0, 4)); const m = int((b.man || {})[id], 0, 15); if (m != null) Q.man[id] = m; }); });
+  });
+  const u = x.ui || {}; [['hj', 1], ['q', 1], ['w', 7]].forEach(([k, m]) => { const v = int(u[k], 0, m); if (v != null) c.ui[k] = v; });
+  return c;
+}
+const fresh = () => ({ ver: 1, courses: [], cur: null, tab: 'eingabe', noten: false, theme: 'auto', hand: 'r', pin: null, lastBackup: 0, firstData: 0 });
+let S = fresh(), undo = [], sel = null, locked = false, broken = false;
+function load() {
+  const raw = localStorage.getItem(KEY); if (!raw) return;
+  let x; try { x = JSON.parse(raw); if (!x || !Array.isArray(x.courses)) throw 0; } catch (e) { try { localStorage.setItem(KEY + '-defekt', raw); } catch (_) {} broken = true; return; }
+  const f = fresh(); S = { ...f, courses: x.courses.map(fixCourse).filter(Boolean), cur: x.cur, tab: ['eingabe', 'raster', 'uebersicht', 'kurs', 'mehr'].includes(x.tab) ? x.tab : f.tab, noten: !!x.noten, theme: ['auto', 'hell', 'dunkel'].includes(x.theme) ? x.theme : 'auto', hand: x.hand === 'l' ? 'l' : 'r', pin: x.pin && x.pin.h && x.pin.s ? x.pin : null, lastBackup: +x.lastBackup || 0, firstData: +x.firstData || 0 };
+}
+function save() {
+  if (!S.firstData && S.courses.some(c => c.students.length)) S.firstData = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { ask('Speichern fehlgeschlagen', '<p>Der Browser konnte die letzte Eingabe nicht speichern. Bitte jetzt unter „Mehr“ eine Sicherung machen.</p>', [['OK', 'ok', 'pri']]); return false; }
+}
+const cur = () => S.courses.find(c => c.id === S.cur) || S.courses[0] || null;
+const snap = label => { undo.push({ label, d: JSON.stringify({ courses: S.courses, cur: S.cur }), tab: S.tab }); if (undo.length > 40) undo.shift(); };
+function doUndo() {
+  const u = undo.pop(); if (!u) return; const o = JSON.parse(u.d); S.courses = o.courses; S.cur = o.cur; if (S.tab !== u.tab) { S.tab = u.tab; } sel = null; save(); render(); toast('Rückgängig: ' + u.label);
+}
+let tt; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2200); }
+function ask(title, html, btns, init) {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${html}<div class="btns">${btns.map(([t, v, k]) => `<button type="${k === 'pri' ? 'submit' : 'button'}" value="${v}" class="${k || ''}">${esc(t)}</button>`).join('')}</div></form>`;
+    document.body.append(d); let val = null; const fin = v => { val = v; d.close(); };
+    d.querySelectorAll('.btns button').forEach(b => b.onclick = e => { e.preventDefault(); if (b.value === 'ok' && d.check && !d.check()) return; fin(b.value); });
+    d.querySelector('form').onsubmit = e => { e.preventDefault(); const p = d.querySelector('.btns .pri'); if (p) p.click(); };
+    d.onclose = () => { const f = Object.fromEntries([...d.querySelectorAll('[name]')].map(i => [i.name, i.value])); d.remove(); res({ v: val, f }); };
+    if (init) init(d); d.showModal();
+  });
+}
+const CANCEL = ['Abbrechen', '', ''];
+
+// ---------- Anzeige ----------
+const vorname = n => { const [a, ...b] = n.split(','); return `<b>${esc(a.trim())}</b>${b.length ? `<span>${esc(b.join(',').trim())}</span>` : ''}`; };
+const qNr = (c, q) => c.ui.hj * 2 + q + 1;
+const fmt = v => v == null ? '' : S.noten ? String(note(v)) : de(v);
+const avg = vals => { const m = mean(S.noten ? vals.map(note) : vals); return m == null ? '–' : de(m); };
+function setTheme() { const d = S.theme === 'dunkel' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches); document.documentElement.toggleAttribute('data-dark', d); }
+function seg(act, opts, val) { return `<div class="seg">${opts.map(([v, t]) => `<button data-a="${act}" data-v="${v}" aria-pressed="${String(v) === String(val)}">${t}</button>`).join('')}</div>`; }
+function render(keep) {
+  if (locked) return; setTheme(); const c = cur(); if (c) S.cur = c.id;
+  const m = $('main'), pos = keep ? [m.scrollLeft, m.scrollTop] : [0, 0];
+  $('head').innerHTML = (c ? `<select data-c="kurs" aria-label="Kurs">${S.courses.map(x => `<option value="${x.id}"${x === c ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}<option value="+">＋ Neuer Kurs …</option></select>${seg('hj', [[0, '1. HJ'], [1, '2. HJ']], c.ui.hj)}` : '<b class="grow">Notensheet</b>') + `<button data-a="undo" aria-label="Rückgängig"${undo.length ? '' : ' disabled'}>↩︎</button>`;
+  $('nav').innerHTML = [['eingabe', 'Eingabe'], ['raster', 'Raster'], ['uebersicht', 'Übersicht'], ['kurs', 'Kurs'], ['mehr', 'Mehr']].map(([k, t]) => `<button data-a="tab" data-v="${k}" aria-pressed="${S.tab === k}">${t}</button>`).join('');
+  renderBanner(); $('sub').innerHTML = '';
+  if (S.tab === 'mehr') renderMehr(); else if (!c) renderStart(); else if (S.tab === 'kurs') renderKurs(c); else if (!c.students.length) m.innerHTML = `<div class="pad"><div class="box"><h2>${esc(c.name)}: noch keine Namen</h2><p>Füge zuerst die Kursliste ein.</p><button class="pri" data-a="tab" data-v="kurs">Zur Kursliste</button></div></div>`;
+  else if (S.tab === 'eingabe') renderEingabe(c); else if (S.tab === 'raster') renderRaster(c); else renderUebersicht(c);
+  renderDock(c); m.scrollLeft = pos[0]; m.scrollTop = pos[1];
+}
+function backupState() {
+  if (!S.courses.some(c => c.students.length)) return null;
+  const t = Date.now() - (S.lastBackup || S.firstData || Date.now());
+  if (S.lastBackup) return { due: t > 14 * TAG, text: `Letzte Sicherung vor ${Math.floor(t / TAG)} Tagen` };
+  return { due: t > TAG, text: 'Noch keine Sicherung gemacht' };
+}
+function renderBanner() { const b = backupState(); $('banner').hidden = !(b && b.due); $('banner').innerHTML = b && b.due ? `<span>⚠️ ${b.text}. Browserdaten können verloren gehen.</span><button data-a="backup">Jetzt sichern</button>` : ''; }
+function renderStart() {
+  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Willkommen</h2><p>Lege einen Kurs an oder übernimm deine Excel-Notenliste. Alle Daten bleiben nur auf diesem Gerät.</p><div class="row"><button class="pri" data-a="neu">Neuer Kurs</button><button data-a="ximp">Excel-Datei übernehmen</button><button data-a="jimp">Sicherung laden</button><button data-a="demo">Beispielkurs ansehen</button></div></div></div>`;
+}
+const cnt = (c, q, w) => { const o = c.hj[c.ui.hj].q[q].obs; return c.students.filter(s => (o[s.id] || [])[w] != null).length; };
+function weekBar(c) { const Q = c.hj[c.ui.hj].q[c.ui.q], n = c.students.length; return `<div class="weeks">${Q.lab.map((l, w) => { const k = cnt(c, c.ui.q, w); return `<button data-a="w" data-v="${w}" aria-pressed="${w === c.ui.w}" class="${k === n ? 'full' : ''}">W ${w + 1}<small>${l ? esc(l) : k ? (k === n ? '✓' : k + '/' + n) : '–'}</small></button>`; }).join('')}</div>`; }
+const qSeg = c => seg('q', [[0, qNr(c, 0) + '. Quartal'], [1, qNr(c, 1) + '. Quartal']], c.ui.q);
+function subEingabe(c) {
+  const Q = c.hj[c.ui.hj].q[c.ui.q];
+  $('sub').innerHTML = `<div class="row nw">${qSeg(c)}<input type="text" class="grow" data-c="lab" maxlength="12" value="${esc(Q.lab[c.ui.w])}" placeholder="KW" aria-label="KW oder Datum für Woche ${c.ui.w + 1}"><button data-a="heute">Heute</button></div>${weekBar(c)}`;
+}
+const qRow = (c, s) => { const v = (c.hj[c.ui.hj].q[c.ui.q].obs[s.id] || [])[c.ui.w]; return `<div class="qr${v != null ? ' done' : ''}" id="r-${s.id}"><div class="qn">${vorname(s.name)}</div><div class="qb">${[4, 3, 2, 1, 0].map(p => `<button class="sy s${p}${v === p ? ' on' : ''}" data-a="sym" data-s="${s.id}" data-v="${p}" aria-pressed="${v === p}" aria-label="${esc(s.name)}: ${SYM[p]}">${DISP[p]}</button>`).join('')}</div></div>`; };
+function restRow(c) { const n = c.students.length - cnt(c, c.ui.q, c.ui.w); return n ? `${n} offen <button data-a="rest">Alle offenen auf „o“ setzen</button>` : c.ui.w < 7 ? `Alle eingetragen ✓ <button class="pri" data-a="w" data-v="${c.ui.w + 1}">Weiter zu W ${c.ui.w + 2}</button>` : 'Alle eingetragen ✓'; }
+function renderEingabe(c) { subEingabe(c); $('main').innerHTML = `<div class="quick ${S.hand}">${c.students.map(s => qRow(c, s)).join('')}<div class="row" id="rest" style="padding:14px 2px">${restRow(c)}</div></div>`; }
+const isSel = (k, sid, i) => sel && sel.k === k && sel.sid === sid && sel.i === i;
+const td = (k, sid, i, cls, html) => `<td data-a="cell" data-k="${k}" data-s="${sid}" data-i="${i}" class="${cls}${isSel(k, sid, i) ? ' sel' : ''}">${html}</td>`;
+const mmCell = (s, q, x) => td('m', s.id, q, x.man ? 'man' : '', fmt(x.np) + (x.man ? '<small>manuell</small>' : ''));
+function renderRaster(c) {
+  const h = c.ui.hj, q = c.ui.q, Q = c.hj[h].q[q]; $('sub').innerHTML = `<div class="row">${qSeg(c)}<span class="mut">Feld antippen, dann unten wählen</span></div>`;
+  const E = c.students.map(s => rechne(c, h, s.id));
+  $('main').innerHTML = `<table><thead><tr><th class="n">Name</th>${Q.lab.map((l, w) => `<th>W ${w + 1}${l ? `<small>${esc(l)}</small>` : ''}</th>`).join('')}<th>Anz.</th><th>Ø<small>0–4</small></th><th>MM<small>${qNr(c, q)}. Q</small></th></tr></thead><tbody>${c.students.map((s, i) => { const o = Q.obs[s.id] || []; return `<tr><th class="n">${esc(s.name)}</th>${Q.lab.map((_, w) => td('o', s.id, w, o[w] != null ? 'symc s' + o[w] : '', o[w] != null ? DISP[o[w]] : '')).join('')}<td class="calc">${o.filter(x => x != null).length || ''}</td><td class="calc">${de(obsMean(o))}</td>${mmCell(s, q, E[i].q[q])}</tr>`; }).join('')}</tbody><tfoot><tr><th class="n">Kursschnitt</th><td colspan="10"></td><td>${avg(E.map(e => e.q[q].np))}</td></tr></tfoot></table>`;
+}
+function renderUebersicht(c) {
+  const h = c.ui.hj, H = c.hj[h], E = c.students.map(s => rechne(c, h, s.id)), ks = Array.from({ length: H.kl }, (_, i) => i);
+  $('sub').innerHTML = `<div class="row">${seg('noten', [[0, 'Punkte'], [1, 'Note']], S.noten ? 1 : 0)}<span class="mut">Klausuranteil ${c.anteil} % · Klausuren: ${H.kl}</span></div>`;
+  $('main').innerHTML = `<table><thead><tr><th class="n">Name</th><th>MM<small>${qNr(c, 0)}. Q</small></th><th>MM<small>${qNr(c, 1)}. Q</small></th><th>MM Ø</th>${ks.map(i => `<th>Klausur<small>${i + 1}</small></th>`).join('')}${H.kl ? '<th>Klausur<small>Ø</small></th>' : ''}<th>Gesamt<small>Vorschlag</small></th><th>Note<small>HJ</small></th></tr></thead><tbody>${c.students.map((s, i) => { const e = E[i]; return `<tr><th class="n">${esc(s.name)}</th>${mmCell(s, 0, e.q[0])}${mmCell(s, 1, e.q[1])}<td class="calc">${fmt(e.mm)}</td>${ks.map(j => td('k', s.id, j, '', fmt(e.kl[j]))).join('')}${H.kl ? `<td class="calc">${fmt(e.klD)}</td>` : ''}<td class="g">${fmt(e.ges)}</td>${td('n', s.id, 0, 'hjn', fmt(e.hj))}</tr>`; }).join('')}</tbody><tfoot><tr><th class="n">Kursschnitt</th><td>${avg(E.map(e => e.q[0].np))}</td><td>${avg(E.map(e => e.q[1].np))}</td><td>${avg(E.map(e => e.mm))}</td>${ks.map(j => `<td>${avg(E.map(e => e.kl[j]))}</td>`).join('')}${H.kl ? `<td>${avg(E.map(e => e.klD))}</td>` : ''}<td>${avg(E.map(e => e.ges))}</td><td>${avg(E.map(e => e.hj))}</td></tr></tfoot></table>`;
+}
+// Eingabeleiste unten für Raster und Übersicht
+function renderDock(c) {
+  const d = $('dock'), s = sel && c && (S.tab === 'raster' || S.tab === 'uebersicht') && c.students.find(x => x.id === sel.sid);
+  if (!s) { sel = null; d.hidden = true; return; }
+  const h = c.ui.hj, e = rechne(c, h, s.id), H = c.hj[h]; d.hidden = false; d.className = S.hand; let what, keys, v;
+  if (sel.k === 'o') { v = (H.q[c.ui.q].obs[s.id] || [])[sel.i]; what = 'W ' + (sel.i + 1); keys = `<div class="k k5">${[4, 3, 2, 1, 0].map(p => `<button class="sy s${p}${v === p ? ' on' : ''}" data-a="key" data-v="${p}" aria-label="${SYM[p]}">${DISP[p]}</button>`).join('')}<button data-a="key" data-v="" aria-label="Feld leeren">⌫</button></div>`; }
+  else {
+    v = sel.k === 'm' ? e.q[sel.i].np : sel.k === 'k' ? e.kl[sel.i] : e.hj; const sug = sel.k === 'n' ? rund(e.ges) : sel.k === 'm' ? e.q[sel.i].auto : null;
+    what = sel.k === 'm' ? `MM ${qNr(c, sel.i)}. Quartal` + (sug != null ? ` · berechnet ${sug}` : '') : sel.k === 'k' ? 'Klausur ' + (sel.i + 1) : 'Note HJ' + (e.ges != null ? ` · Vorschlag ${de(e.ges)}` : '');
+    keys = `<div class="k k16">${Array.from({ length: 16 }, (_, n) => `<button data-a="key" data-v="${n}" class="${n === v ? 'cur' : ''}${n === sug ? ' sug' : ''}">${n}</button>`).join('')}</div>`;
+  }
+  const clear = sel.k === 'o' ? '' : `<button data-a="key" data-v="">${sel.k === 'm' ? 'Automatik' : 'Leeren'}</button>`;
+  d.innerHTML = `<div class="t"><span class="grow"><b>${esc(s.name)}</b><br>${what}</span>${clear}<button data-a="skip" aria-label="Nächste Person">▼</button><button data-a="close" aria-label="Schließen">✕</button></div>${keys}`;
+}
+function moveNext(c) { const i = c.students.findIndex(s => s.id === sel.sid) + 1; if (c.students[i]) sel.sid = c.students[i].id; else sel = null; }
+function showSel() { const x = document.querySelector('td.sel'); if (!x) return; const m = $('main'), a = x.getBoundingClientRect(), b = m.getBoundingClientRect(); if (a.bottom > b.bottom - 60) m.scrollTop += a.bottom - b.bottom + 60; if (a.top < b.top + 50) m.scrollTop -= b.top + 50 - a.top; }
+function renderKurs(c) {
+  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Kurs</h2><label class="f">Name<input type="text" data-c="cname" maxlength="60" value="${esc(c.name)}"></label><div class="row nw"><label class="f grow">Fach<input type="text" data-c="cfach" maxlength="60" value="${esc(c.fach)}"></label><label class="f grow">Schuljahr<input type="text" data-c="cjahr" maxlength="20" value="${esc(c.jahr)}"></label></div>
+  ${[0, 1].map(h => `<div class="row" style="margin-bottom:10px"><span class="grow">Klausuren ${h + 1}. Halbjahr</span>${seg('kl' + h, [0, 1, 2, 3].map(n => [n, n]), c.hj[h].kl)}</div>`).join('')}
+  <div class="row"><span class="grow">Klausuranteil</span><select data-c="anteil" aria-label="Klausuranteil">${[...new Set([...Array.from({ length: 21 }, (_, i) => i * 5), c.anteil])].sort((a, b) => a - b).map(n => `<option value="${n}"${n === c.anteil ? ' selected' : ''}>${n} %</option>`).join('')}</select></div></div>
+  <div class="box"><h2>Personen (${c.students.length})</h2>${c.students.map((s, i) => `<div class="stu"><span>${i + 1}</span><input type="text" class="grow" data-c="sname" data-s="${s.id}" maxlength="80" value="${esc(s.name)}" aria-label="Name ${i + 1}"><button class="bad" data-a="sdel" data-s="${s.id}" aria-label="${esc(s.name)} löschen">✕</button></div>`).join('')}
+  <label class="f">Namen einfügen (eine Zeile pro Person: Nachname, Vorname)<textarea id="paste" rows="5" autocomplete="off" spellcheck="false"></textarea></label><div class="row"><button class="pri" data-a="padd">Namen hinzufügen</button>${c.students.length > 1 ? '<button data-a="sort">A–Z sortieren</button>' : ''}</div></div>
+  <div class="box"><h2>Verwalten</h2><div class="row"><button data-a="xexp">Als Excel-Datei speichern</button><button data-a="neu">Neuer Kurs</button><button data-a="dup">Kurs duplizieren</button><button class="bad" data-a="cdel">Kurs löschen</button></div></div></div>`;
+}
+function renderMehr() {
+  const b = backupState();
+  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Datensicherung</h2><p>${b ? b.text + '.' : 'Noch keine Daten vorhanden.'} Die Sicherung enthält alle Kurse mit Namen und Noten und ist <b>nicht verschlüsselt</b>. Lege sie nur an einem dienstlich erlaubten Ort ab.</p><div class="row"><button class="pri" data-a="backup">Sicherung speichern</button><button data-a="jimp">Sicherung laden</button></div></div>
+  <div class="box"><h2>Excel</h2><p class="mut">Jede Datei wird als neuer Kurs übernommen. Vorher siehst du, was erkannt wurde.</p><div class="row"><button data-a="ximp">Excel-Datei übernehmen</button>${cur() ? '<button data-a="xexp">Aktuellen Kurs als Excel</button>' : ''}</div></div>
+  <div class="box"><h2>PIN-Sperre</h2><p class="mut">Fragt beim Öffnen und nach 5 Minuten im Hintergrund nach der PIN. Das schützt vor neugierigen Blicken. Die Daten werden dadurch nicht verschlüsselt, also bitte auch die Gerätesperre nutzen.</p><div class="row">${S.pin ? '<button data-a="lock">Jetzt sperren</button><button data-a="pinoff">PIN ausschalten</button>' : '<button data-a="pinset">PIN festlegen</button>'}</div></div>
+  <div class="box"><h2>Ansicht</h2><div class="row" style="margin-bottom:10px"><span class="grow">Farben</span>${seg('theme', [['auto', 'Auto'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], S.theme)}</div><div class="row"><span class="grow">Symbole in der Eingabe</span>${seg('hand', [['l', 'Links'], ['r', 'Rechts']], S.hand)}</div></div>
+  <div class="box"><h2>So wird gerechnet</h2><ul><li>Symbole: ++ = 4, + = 3, o = 2, − = 1, −− = 0. Leere Felder zählen nicht.</li><li>MM im Quartal = Ø ÷ 4 × 15, gerundet. Wie in der Excel-Vorlage wird der Ø vorher auf zwei Stellen gerundet.</li><li>Gesamt = Klausur Ø und MM Ø nach Klausuranteil. Ohne Klausur zählt nur die MM.</li><li>In der Ansicht „Note“ werden Punkte erst gerundet und dann umgerechnet. Der Kursschnitt ist dort das Mittel der Noten.</li></ul><p class="mut">Notensheet ${VER} · Daten nur auf diesem Gerät, keine Übertragung. Enthält fflate (MIT-Lizenz, © 2023 Arjun Barrett).</p></div>
+  <div class="box"><button class="bad" data-a="wipe">Alle Daten auf diesem Gerät löschen</button></div></div>`;
+}
+
+// ---------- Dateien ----------
+const fname = s => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Kurs';
+const heute = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+async function giveFile(data, name, type) {
+  const blob = new Blob([data], { type }), ios = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && navigator.canShare) { const f = new File([blob], name, { type }); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; } } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
+}
+async function backup() {
+  if (!S.courses.length) return toast('Noch nichts zu sichern');
+  if (await giveFile(JSON.stringify({ app: 'notensheet', ver: 1, erstellt: new Date().toISOString(), courses: S.courses }, null, 1), `Notensheet-Sicherung-${heute()}.json`, 'application/json')) { S.lastBackup = Date.now(); save(); render(true); toast('Sicherung gespeichert'); }
+}
+function pick(accept, multi) { return new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multi; i.id = 'file'; i.hidden = true; i.onchange = () => { r([...i.files]); i.remove(); }; i.oncancel = () => { r([]); i.remove(); }; document.body.append(i); i.click(); }); }
+async function importJson() {
+  const [f] = await pick('.json,application/json'); if (!f) return; let cs;
+  try { const x = JSON.parse(await f.text()); if (x.app !== 'notensheet' || !Array.isArray(x.courses)) throw 0; cs = x.courses.map(fixCourse).filter(Boolean); if (!cs.length) throw 0; } catch (e) { return ask('Datei nicht lesbar', '<p>Das ist keine Sicherung dieser App. Es wurde nichts geändert.</p>', [['OK', '', 'pri']]); }
+  let mode = 'rep';
+  if (S.courses.length) mode = (await ask('Sicherung laden', `<p>Enthalten: ${cs.map(c => `<b>${esc(c.name)}</b> (${c.students.length})`).join(', ')}.</p>`, [['Alle jetzigen Kurse ersetzen', 'rep', 'bad'], ['Als zusätzliche Kurse einfügen', 'add', ''], CANCEL])).v;
+  if (!mode) return; snap('Sicherung laden');
+  if (mode === 'rep') S.courses = cs; else S.courses.push(...cs.map(c => ({ ...c, id: uid() })));
+  S.cur = (mode === 'rep' ? cs[0] : S.courses[S.courses.length - cs.length]).id; S.tab = 'uebersicht'; sel = null; save(); render(); toast('Sicherung geladen');
+}
+async function importXlsx() {
+  for (const f of await pick('.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', true)) {
+    if (locked) return;
+    let r = null; try { if (f.size > 2e7) throw 0; r = parseNoten(readXlsx(new Uint8Array(await f.arrayBuffer())), f.name); } catch (e) { r = null; }
+    if (r && r.lk) { await ask('Sport-LK-Vorlage', `<p>„${esc(f.name)}“ enthält Praxisnoten. Die kann diese Version noch nicht verrechnen, deshalb wurde nichts übernommen.</p>`, [['OK', '', 'pri']]); continue; }
+    if (!r || !r.c.students.length) { await ask('Nichts erkannt', `<p>In „${esc(f.name)}“ habe ich keine Notenliste nach der Vorlage gefunden. Es wurde nichts geändert.</p>`, [['OK', '', 'pri']]); continue; }
+    const { c, info } = r, li = a => a.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join('') + (a.length > 5 ? `<li>und ${a.length - 5} weitere</li>` : ''), bad = [...info.diff, ...info.diffG];
+    const a = await ask('Excel übernehmen', `<label class="f">Kursname<input type="text" name="n" maxlength="60" value="${esc(c.name)}"></label><ul><li>${c.students.length} Personen${info.noName ? `, davon ${info.noName} ohne Namen (heißen „Person 7“ usw.)` : ''}</li><li>${info.sym} Symbole</li><li>Klausuren: ${c.hj[0].kl} im 1. HJ, ${c.hj[1].kl} im 2. HJ</li><li>Klausuranteil ${c.anteil} %</li>${info.cmp ? `<li>${bad.length ? '⚠️' : '✓'} ${info.cmp - info.diff.length} von ${info.cmp} Quartals-MM und ${info.cmpG - info.diffG.length} von ${info.cmpG} Gesamtwerten stimmen mit Excel überein</li>` : ''}</ul>${bad.length ? `<p>Abweichungen:</p><ul>${li(bad)}</ul>` : ''}${info.weird.length ? `<p>Nicht übernommen (unbekannter Eintrag):</p><ul>${li(info.weird)}</ul>` : ''}`, [['Als neuen Kurs übernehmen', 'ok', 'pri'], CANCEL]);
+    if (a.v !== 'ok') continue; snap('Excel-Übernahme'); c.name = a.f.n.trim() || c.name; c.ui.hj = c.hj[1].q.some(q => Object.keys(q.obs).length) ? 1 : 0; S.courses.push(c); S.cur = c.id; S.tab = 'uebersicht'; sel = null; save(); render(); toast('Kurs übernommen');
+  }
+}
+
+// ---------- PIN ----------
+async function pinHash(pin, salt) { const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']); const b = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: Uint8Array.from(salt.match(/../g), x => parseInt(x, 16)), iterations: 200000 }, k, 256); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+const PINF = n => `<input type="password" name="${n}" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" aria-label="PIN">`;
+async function pinSet() {
+  if (!window.crypto || !crypto.subtle) return ask('PIN nicht möglich', '<p>Die PIN geht nur, wenn die App über ihre Internetadresse geöffnet wurde.</p>', [['OK', '', 'pri']]);
+  const a = await ask('PIN festlegen', `<p>4 bis 8 Ziffern. Wenn du sie vergisst, hilft nur Löschen und die letzte Sicherung laden.</p><label class="f">PIN${PINF('a')}</label><label class="f">PIN wiederholen${PINF('b')}</label><p class="err" style="color:var(--bad)"></p>`, [['Festlegen', 'ok', 'pri'], CANCEL], d => d.check = () => { const [x, y] = [...d.querySelectorAll('input')].map(i => i.value), m = !/^\d{4,8}$/.test(x) ? 'Bitte 4 bis 8 Ziffern eingeben.' : x !== y ? 'Die beiden PINs sind verschieden.' : ''; d.querySelector('.err').textContent = m; return !m; });
+  if (a.v !== 'ok') return; const s = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); S.pin = { s, h: await pinHash(a.f.a, s), f: 0, t: 0 }; save(); render(true); toast('PIN ist aktiv');
+}
+function lock() {
+  if (!S.pin || locked) return; locked = true; sel = null; document.querySelectorAll('dialog').forEach(d => d.close()); ['head', 'sub', 'main', 'dock', 'nav', 'banner'].forEach(i => $(i).innerHTML = ''); $('toast').hidden = true; setTheme();
+  $('app').inert = true; $('lock').hidden = false; $('lock').innerHTML = `<form><h2>Notensheet ist gesperrt</h2>${PINF('p')}<button class="pri">Entsperren</button><p id="lockmsg" role="status"></p><button type="button" data-a="forgot">PIN vergessen</button></form>`;
+  const i = $('lock').querySelector('input'); i.focus();
+  $('lock').querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const w = Math.ceil(((S.pin.t || 0) - Date.now()) / 1000); if (w > 0) return $('lockmsg').textContent = `Bitte noch ${w} Sekunden warten.`;
+    const ok = await pinHash(i.value, S.pin.s) === S.pin.h; i.value = '';
+    if (ok) { S.pin.f = 0; S.pin.t = 0; save(); locked = false; $('app').inert = false; $('lock').hidden = true; $('lock').innerHTML = ''; render(); }
+    else { S.pin.f = (S.pin.f || 0) + 1; if (S.pin.f % 5 === 0) S.pin.t = Date.now() + 30000; save(); $('lockmsg').textContent = S.pin.t > Date.now() ? 'Fünfmal falsch. Bitte 30 Sekunden warten.' : 'Falsche PIN.'; }
+  };
+}
+async function wipe(title) {
+  const a = await ask(title, '<p>Alle Kurse, Namen und Noten auf diesem Gerät werden gelöscht. Das lässt sich nicht rückgängig machen. Zurück geht es nur über eine Sicherungsdatei.</p><label class="f">Zum Bestätigen LÖSCHEN eintippen<input type="text" name="x" autocomplete="off"></label>', [['Alles löschen', 'del', 'bad'], CANCEL]);
+  if (a.v !== 'del') return; if (a.f.x.trim().toUpperCase() !== 'LÖSCHEN') return ask('Nicht gelöscht', '<p>Das Wort stimmte nicht. Deine Daten sind noch da.</p>', [['OK', '', 'pri']]);
+  localStorage.removeItem(KEY); localStorage.removeItem(KEY + '-defekt'); S = fresh(); undo = []; sel = null; locked = false; $('app').inert = false; $('lock').hidden = true; $('lock').innerHTML = ''; render(); toast('Alles gelöscht');
+}
+
+// ---------- Aktionen ----------
+function setObs(c, sid, w, v) { const O = c.hj[c.ui.hj].q[c.ui.q].obs; O[sid] = O[sid] || Array(8).fill(null); O[sid][w] = v; if (O[sid].every(x => x == null)) delete O[sid]; }
+const nm = (c, sid) => { const s = c.students.find(x => x.id === sid); return s ? s.name : ''; };
+async function setKl(c, h, n) {
+  const H = c.hj[h]; if (n === H.kl) return;
+  if (n < H.kl) { const hit = c.students.filter(s => (H.kn[s.id] || []).some((v, i) => v != null && i >= n && i < H.kl)).length;
+    if (hit && (await ask('Weniger Klausuren?', `<p>In den Spalten, die wegfallen, haben ${hit} Personen schon eine Note. Die Noten bleiben gespeichert, werden aber ausgeblendet und zählen nicht mehr mit. Stellst du die Anzahl wieder hoch, sind sie wieder da.</p>`, [['Ausblenden', 'ok', 'pri'], CANCEL])).v !== 'ok') return render(true); }
+  snap('Anzahl Klausuren'); H.kl = n; save(); render(true);
+}
+const A = {
+  undo: doUndo, tab: b => { S.tab = b.dataset.v; sel = null; save(); render(); }, hj: (b, c) => { c.ui.hj = +b.dataset.v; sel = null; save(); render(S.tab === 'kurs'); }, q: (b, c) => { c.ui.q = +b.dataset.v; sel = null; save(); render(); },
+  w: (b, c) => { c.ui.w = +b.dataset.v; save(); render(); }, noten: b => { S.noten = b.dataset.v === '1'; save(); render(true); }, theme: b => { S.theme = b.dataset.v; save(); render(true); }, hand: b => { S.hand = b.dataset.v; save(); render(true); },
+  heute: (b, c) => { const d = new Date(); snap('KW / Datum'); c.hj[c.ui.hj].q[c.ui.q].lab[c.ui.w] = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.'; save(); render(true); },
+  sym: (b, c) => {
+    const sid = b.dataset.s, p = +b.dataset.v, old = (c.hj[c.ui.hj].q[c.ui.q].obs[sid] || [])[c.ui.w], v = old === p ? null : p; snap(`${nm(c, sid)}, W ${c.ui.w + 1}`); setObs(c, sid, c.ui.w, v); save();
+    $('r-' + sid).outerHTML = qRow(c, c.students.find(s => s.id === sid)); document.querySelector('.weeks').outerHTML = weekBar(c); $('rest').innerHTML = restRow(c); document.querySelector('[data-a=undo]').disabled = false;
+  },
+  rest: (b, c) => { snap('Offene auf o'); c.students.forEach(s => { if ((c.hj[c.ui.hj].q[c.ui.q].obs[s.id] || [])[c.ui.w] == null) setObs(c, s.id, c.ui.w, 2); }); save(); render(true); },
+  cell: b => { const d = b.dataset; sel = { k: d.k, sid: d.s, i: +d.i }; render(true); showSel(); }, close: () => { sel = null; render(true); }, skip: (b, c) => { moveNext(c); render(true); showSel(); },
+  key: (b, c) => {
+    if (!sel) return; const v = b.dataset.v === '' ? null : +b.dataset.v, { k, sid, i } = sel, H = c.hj[c.ui.hj]; snap(`${nm(c, sid)}, ${k === 'o' ? 'W ' + (i + 1) : k === 'm' ? 'MM ' + qNr(c, i) + '. Q' : k === 'k' ? 'Klausur ' + (i + 1) : 'Note HJ'}`);
+    if (k === 'o') setObs(c, sid, i, v); else if (k === 'm') { if (v == null) delete H.q[i].man[sid]; else H.q[i].man[sid] = v; } else if (k === 'k') { H.kn[sid] = H.kn[sid] || [null, null, null]; H.kn[sid][i] = v; } else if (v == null) delete H.note[sid]; else H.note[sid] = v;
+    save(); moveNext(c); render(true); showSel();
+  },
+  kl0: (b, c) => setKl(c, 0, +b.dataset.v), kl1: (b, c) => setKl(c, 1, +b.dataset.v),
+  neu: async () => { const a = await ask('Neuer Kurs', `<label class="f">Name (z. B. EK2)<input type="text" name="n" maxlength="60"></label><label class="f">Fach<input type="text" name="f" maxlength="60" value="${esc((cur() || {}).fach || 'Erdkunde')}"></label><label class="f">Schuljahr<input type="text" name="j" maxlength="20" value="${schuljahr()}"></label>`, [['Anlegen', 'ok', 'pri'], CANCEL], d => d.check = () => { const i = d.querySelector('[name=n]'); if (i.value.trim()) return true; i.focus(); return false; }); if (a.v === 'ok') { snap('Neuer Kurs'); const c = newCourse(a.f.n.trim(), a.f.f.trim(), a.f.j.trim()); S.courses.push(c); S.cur = c.id; S.tab = 'kurs'; save(); } render(); },
+  dup: async (b, c) => { const v = (await ask('Kurs duplizieren', '<p>Was soll in die Kopie?</p>', [['Nur Namen und Einstellungen', 'n', 'pri'], ['Alles mit Noten', 'a', ''], CANCEL])).v; if (!v) return; snap('Duplizieren'); const d = fixCourse(JSON.parse(JSON.stringify(c))); d.id = uid(); d.name = c.name.slice(0, 52) + ' (Kopie)'; if (v === 'n') d.hj = d.hj.map(h => ({ ...newHj(), kl: h.kl })); S.courses.push(d); S.cur = d.id; save(); render(); toast('Kopie angelegt'); },
+  cdel: async (b, c) => { if ((await ask('Kurs löschen?', `<p>„${esc(c.name)}“ mit ${c.students.length} Personen und allen Noten wird gelöscht.</p>`, [['Kurs löschen', 'ok', 'bad'], CANCEL])).v !== 'ok') return; snap('Kurs löschen'); S.courses = S.courses.filter(x => x !== c); S.cur = (S.courses[0] || {}).id || null; save(); render(); toast('Kurs gelöscht'); },
+  sdel: async (b, c) => { const n = nm(c, b.dataset.s); if ((await ask('Person löschen?', `<p>${esc(n)} wird mit allen Einträgen aus dem Kurs gelöscht.</p>`, [['Löschen', 'ok', 'bad'], CANCEL])).v !== 'ok') return; snap(n + ' löschen'); const id = b.dataset.s; c.students = c.students.filter(s => s.id !== id); c.hj.forEach(H => { delete H.kn[id]; delete H.note[id]; H.q.forEach(Q => { delete Q.obs[id]; delete Q.man[id]; }); }); save(); render(true); },
+  padd: (b, c) => {
+    const have = new Set(c.students.map(s => s.name.toLowerCase())); let dup = 0; const neu = [];
+    $('paste').value.split(/\r?\n/).forEach(l => { const n = l.replace(/^\s*\d+[.)\t ]\s*/, '').split(/\t|;/).map(x => x.trim()).filter(Boolean).join(', ').replace(/\s*,\s*(,\s*)*/g, ', ').replace(/^, |, $/g, '').replace(/ +/g, ' ').trim().slice(0, 80); if (!/\p{L}/u.test(n) || /^(nach)?name(, vorname)?$/i.test(n)) return; if (have.has(n.toLowerCase())) { dup++; return; } have.add(n.toLowerCase()); neu.push({ id: uid(), name: n }); });
+    if (!neu.length) return toast(dup ? 'Alle Namen sind schon in der Liste' : 'Keine Namen gefunden'); snap('Namen hinzufügen'); c.students.push(...neu); save(); render(true); toast(`${neu.length} hinzugefügt${dup ? `, ${dup} doppelt ausgelassen` : ''}`);
+  },
+  sort: (b, c) => { snap('Sortieren'); c.students.sort((x, y) => x.name.localeCompare(y.name, 'de')); save(); render(true); },
+  backup, jimp: importJson, ximp: importXlsx,
+  xexp: async (b, c) => { if (await giveFile(writeXlsx(c), `Notenliste-${fname(c.name)}-${heute()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) toast('Excel-Datei erstellt'); },
+  pinset: pinSet, pinoff: async () => { if ((await ask('PIN ausschalten?', '<p>Die App öffnet sich dann ohne Abfrage.</p>', [['Ausschalten', 'ok', 'pri'], CANCEL])).v === 'ok') { S.pin = null; save(); render(true); } }, lock, forgot: () => wipe('PIN vergessen'), wipe: () => wipe('Alle Daten löschen'),
+  demo: () => {
+    snap('Beispielkurs'); const c = newCourse('Beispielkurs', 'Erdkunde'); 'Ahorn, Mia|Birke, Jonas|Distel, Emre|Eiche, Lena|Farn, Paul|Ginster, Aylin|Hasel, Tim|Iris, Sofia|Kiefer, Ben|Linde, Clara|Mohn, David|Nelke, Hanna'.split('|').forEach((n, i) => { const s = { id: uid(), name: n }; c.students.push(s); const base = [3, 2, 1, 4, 2, 3, 0, 3, 2, 4, 1, 2][i]; c.hj[0].q[0].obs[s.id] = Array.from({ length: 8 }, (_, w) => w > 5 ? null : Math.max(0, Math.min(4, base + [0, 1, 0, -1, 0, 0, 1][(w + i) % 7]))); if (i % 5 !== 4) c.hj[0].kn[s.id] = [Math.min(15, base * 3 + 1 + i % 3), null, null]; });
+    c.ui = { hj: 0, q: 0, w: 6 }; S.courses.push(c); S.cur = c.id; S.tab = 'eingabe'; save(); render();
+  }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || (locked && b.dataset.a !== 'forgot')) return; const f = A[b.dataset.a]; if (f) f(b, cur()); });
+document.addEventListener('change', e => {
+  const i = e.target, k = i.dataset && i.dataset.c, c = cur(), v = i.value.trim(); if (!k || locked) return;
+  if (k === 'kurs') { if (v === '+') return A.neu(); S.cur = v; sel = null; save(); return render(); }
+  if (k === 'lab') { snap('KW / Datum'); c.hj[c.ui.hj].q[c.ui.q].lab[c.ui.w] = v.slice(0, 12); save();
+    // nur die Beschriftung ändern: Neu gebaute Knöpfe würden den Tipp verschlucken, mit dem das Feld verlassen wurde
+    const t = document.createElement('div'); t.innerHTML = weekBar(c); document.querySelectorAll('.weeks button').forEach((b, w) => { b.querySelector('small').innerHTML = t.querySelectorAll('small')[w].innerHTML; }); document.querySelector('[data-a=undo]').disabled = false; return; }
+  if (k === 'anteil') { snap('Klausuranteil'); c.anteil = +v; }
+  else if (k === 'cfach' || k === 'cjahr') { snap('Kursdaten'); c[k.slice(1)] = v; }
+  else if (!v) { toast('Der Name darf nicht leer sein'); return render(true); }
+  else if (k === 'cname') { snap('Kursname'); c.name = v; }
+  else if (k === 'sname') { snap('Name'); c.students.find(s => s.id === i.dataset.s).name = v; }
+  save(); // Kopfzeile auffrischen, ohne das nächste Feld zu verlieren
+  document.querySelector('[data-a=undo]').disabled = false; const o = document.querySelector('header option:checked'); if (o) o.textContent = c.name;
+});
+let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else { if (S.pin && away && Date.now() - away > 3e5) lock(); else if (!locked) renderBanner(); } });
+// Zweiter Tab hat gespeichert: neuesten Stand übernehmen
+window.addEventListener('storage', e => { if (e.key !== KEY) return; undo = []; sel = null; if (e.newValue) load(); else S = fresh(); if (!locked) render(); });
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', setTheme);
+
+load(); setTheme(); if (S.pin) lock(); else render();
+if (broken) ask('Daten nicht lesbar', '<p>Der gespeicherte Stand ist beschädigt. Eine Kopie bleibt auf dem Gerät. Bitte lade deine letzte Sicherung unter „Mehr“.</p>', [['OK', '', 'pri']]);
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__noten = { S: () => S, rechne, note, tendenz, rund, parseNoten, readXlsx, writeXlsx, newCourse, fixCourse };
+})();
+</script>
+</body>
+</html>
