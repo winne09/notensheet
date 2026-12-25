@@ -25,6 +25,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 button,select,input,textarea{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:0 14px;max-width:100%}
 textarea{width:100%;padding:10px 12px;line-height:1.4;resize:vertical}
 input[type=text],input[type=number],input[type=password]{width:100%}
+select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%23999' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px;padding-right:36px}
 button{cursor:pointer;-webkit-user-select:none;user-select:none;font-weight:600}
 button:active{filter:brightness(.92)}
 button:disabled{opacity:.4;cursor:default}
@@ -364,7 +365,7 @@ function writeXlsx(c) {
   return fflate.zipSync(Object.fromEntries(Object.entries(files).map(([n, v]) => [n, fflate.strToU8(v)])));
 }
 // ---------- Datenmodell ----------
-const KEY = 'notensheet-v1', VER = '1.1', TAG = 864e5;
+const KEY = 'notensheet-v1', VER = '1.2', TAG = 864e5;
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -443,7 +444,7 @@ function backupState() {
 }
 function renderBanner() { const b = backupState(); $('banner').hidden = !(b && b.due); $('banner').innerHTML = b && b.due ? `<span>⚠️ ${b.text}. Browserdaten können verloren gehen.</span><button data-a="backup">Jetzt sichern</button>` : ''; }
 function renderStart() {
-  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Willkommen</h2><p>Lege einen Kurs an oder übernimm deine Excel-Notenliste. Alle Daten bleiben nur auf diesem Gerät.</p><div class="row"><button class="pri" data-a="neu">Neuer Kurs</button><button data-a="ximp">Excel-Datei übernehmen</button><button data-a="jimp">Sicherung laden</button><button data-a="demo">Beispielkurs ansehen</button></div></div></div>`;
+  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Willkommen</h2><p>Lege einen Kurs an oder übernimm deine Excel-Notenliste. Alle Daten bleiben nur auf diesem Gerät.</p>${IOSHINT}<div class="row"><button class="pri" data-a="neu">Neuer Kurs</button><button data-a="ximp">Excel-Datei übernehmen</button><button data-a="jimp">Sicherung laden</button><button data-a="demo">Beispielkurs ansehen</button></div></div></div>`;
 }
 const cnt = (c, q, w) => { const o = c.hj[c.ui.hj].q[q].obs; return c.students.filter(s => (o[s.id] || [])[w] != null).length; };
 function weekBar(c) { const Q = c.hj[c.ui.hj].q[c.ui.q], n = c.students.length; return `<div class="weeks">${Q.lab.map((l, w) => { const k = cnt(c, c.ui.q, w); return `<button data-a="w" data-v="${w}" aria-pressed="${w === c.ui.w}" class="${k === n ? 'full' : ''}">W ${w + 1}<small>${l ? esc(l) : k ? (k === n ? '✓' : k + '/' + n) : '–'}</small></button>`; }).join('')}</div>`; }
@@ -494,7 +495,7 @@ function renderKurs(c) {
 }
 function renderMehr() {
   const b = backupState();
-  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Datensicherung</h2><p>${b ? b.text + '.' : 'Noch keine Daten vorhanden.'} Die Sicherung enthält alle Kurse mit Namen und Noten und ist <b>nicht verschlüsselt</b>. Lege sie nur an einem dienstlich erlaubten Ort ab.</p><div class="row"><button class="pri" data-a="backup">Sicherung speichern</button><button data-a="jimp">Sicherung laden</button></div></div>
+  $('main').innerHTML = `<div class="pad"><div class="box"><h2>Datensicherung</h2><p>${b ? b.text + '.' : 'Noch keine Daten vorhanden.'} Die Sicherung enthält alle Kurse mit Namen und Noten und ist <b>nicht verschlüsselt</b>. Lege sie nur an einem dienstlich erlaubten Ort ab.</p>${IOSHINT}<div class="row"><button class="pri" data-a="backup">Sicherung speichern</button><button data-a="jimp">Sicherung laden</button></div></div>
   <div class="box"><h2>Excel</h2><p class="mut">Jede Datei wird als neuer Kurs übernommen. Vorher siehst du, was erkannt wurde.</p><div class="row"><button data-a="ximp">Excel-Datei übernehmen</button>${cur() ? '<button data-a="xexp">Aktuellen Kurs als Excel</button>' : ''}</div></div>
   <div class="box"><h2>PIN-Sperre</h2><p class="mut">Fragt beim Öffnen und nach 5 Minuten im Hintergrund nach der PIN. Das schützt vor neugierigen Blicken. Die Daten werden dadurch nicht verschlüsselt, also bitte auch die Gerätesperre nutzen.</p><div class="row">${S.pin ? '<button data-a="lock">Jetzt sperren</button><button data-a="pinoff">PIN ausschalten</button>' : '<button data-a="pinset">PIN festlegen</button>'}</div></div>
   <div class="box"><h2>Ansicht</h2><div class="row" style="margin-bottom:10px"><span class="grow">Farben</span>${seg('theme', [['auto', 'Auto'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], S.theme)}</div><div class="row"><span class="grow">Symbole in der Eingabe</span>${seg('hand', [['l', 'Links'], ['r', 'Rechts']], S.hand)}</div></div>
@@ -505,9 +506,11 @@ function renderMehr() {
 // ---------- Dateien ----------
 const fname = s => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'Kurs';
 const heute = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const IOS = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IOSHINT = IOS && !navigator.standalone ? '<p>📌 <b>iPad/iPhone:</b> Safari kann gespeicherte Noten löschen, wenn du die Seite länger nicht benutzt. Lege die App deshalb über „Teilen → Zum Home-Bildschirm“ ab und öffne sie von dort. Sie startet dort leer: Speichere vorher eine Sicherung und lade sie dann in der neuen App.</p>' : '';
 async function giveFile(data, name, type) {
-  const blob = new Blob([data], { type }), ios = /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios && navigator.canShare) { const f = new File([blob], name, { type }); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; } } }
+  const blob = new Blob([data], { type });
+  if (IOS && navigator.canShare) { const f = new File([blob], name, { type }); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; } } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
 async function backup() {
