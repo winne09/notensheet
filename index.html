@@ -72,6 +72,7 @@ label.f{display:block;margin-bottom:10px;font-size:15px;color:var(--mut)}label.f
 .sy{border-color:var(--c)!important}
 .sy.on,.symc{background:var(--c)!important;color:var(--st)!important}
 .qr.done .qb button:not(.on){opacity:.45}
+.qr.akt{outline:3px solid var(--sel);outline-offset:-1px;border-radius:10px}
 /* Tabellen */
 table{border-collapse:separate;border-spacing:0;background:var(--card);font-variant-numeric:tabular-nums}
 th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:46px;min-width:46px;padding:0 6px;text-align:center;white-space:nowrap}
@@ -82,6 +83,8 @@ thead th.n{z-index:3;background:var(--thead)}
 @media(min-width:700px){th.n{min-width:220px;max-width:300px;font-size:17px}}
 tfoot th,tfoot td{position:sticky;bottom:0;background:var(--thead);font-weight:700;z-index:1}tfoot th.n{z-index:3;background:var(--thead)}
 td[data-a]{cursor:pointer}
+th .weg{border:0;background:none;padding:0;width:100%;min-height:44px;text-align:left;font-size:inherit;line-height:inherit;overflow-wrap:anywhere;text-decoration:underline dotted var(--mut);text-underline-offset:3px}
+.rw{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 14px}.rw dt{font-weight:700}.rw dd{margin:0;font-variant-numeric:tabular-nums}.rw dd div+div{margin-top:2px}.rw .erg{background:var(--sug);color:#111;border-radius:8px;padding:4px 8px}
 td.calc{color:var(--mut)}td.g{font-weight:700;background:var(--sug);color:#111}td.hjn{font-weight:800;font-size:19px}
 td.symc{font-weight:800;font-size:19px}
 td.man{box-shadow:inset 0 0 0 2px #c77700}td small{display:block;font-size:11px;line-height:1;font-weight:600}
@@ -129,6 +132,22 @@ const rund = x => x == null ? null : Math.round(x + 1e-9);
 const obsMean = obs => { const m = mean(obs || []); return m == null ? null : Math.round(m * 100 + 1e-7) / 100; };
 const tendenz = obs => { const m = obsMean(obs); return m == null ? null : m / 4 * 15; };
 const note = np => { np = rund(np); return np == null ? null : np >= 13 ? 1 : np >= 10 ? 2 : np >= 7 ? 3 : np >= 4 ? 4 : np >= 1 ? 5 : 6; };
+// Rechenweg in Worten, Zeile für Zeile: [Überschrift, Text]
+function rechenweg(c, h, sid) {
+  const H = c.hj[h], e = rechne(c, h, sid), z = [], plus = a => a.length > 1 ? `(${a.map(x => de(x)).join(' + ')}) ÷ ${a.length} = ` : '';
+  H.q.forEach((Q, q) => {
+    const o = (Q.obs[sid] || []).filter(x => x != null), x = e.q[q], t = [];
+    if (o.length) t.push(`${o.map(p => DISP[p]).join('  ')}`, `Ø ${plus(o)}${de(obsMean(o))}`, `${de(obsMean(o))} ÷ 4 × 15 = ${de(tendenz(o))} → gerundet ${x.auto}`);
+    if (x.man) t.push(`von Hand gesetzt: ${x.np}`); else if (!o.length) t.push('keine Beobachtung, zählt nicht');
+    z.push([`MM ${h * 2 + q + 1}. Quartal`, t]);
+  });
+  const qs = e.q.map(x => x.np).filter(x => x != null), kl = e.kl.filter(x => x != null), offen = e.kl.length - kl.length;
+  z.push(['MM Ø', [qs.length ? plus(qs) + de(e.mm) : 'noch kein Wert']]);
+  if (H.kl) z.push(['Klausur Ø', [kl.length ? plus(kl) + de(e.klD) : 'noch keine Klausur eingetragen', ...(kl.length && offen ? [`${offen} noch nicht eingetragen, zählt nicht`] : [])]]);
+  z.push(['Vorschlag', e.ges == null ? ['Ohne mündliche Mitarbeit gibt es keinen Vorschlag.'] : [e.klD == null ? `Ohne Klausur zählt nur die MM: ${de(e.ges)}` : `${c.anteil} % × ${de(e.klD)} + ${100 - c.anteil} % × ${de(e.mm)} = ${de(e.ges)}`, `gerundet ${rund(e.ges)} Punkte (Note ${note(e.ges)})`]]);
+  z.push(['Note HJ', [e.hj == null ? 'noch nicht festgesetzt' : `von dir festgesetzt: ${e.hj} Punkte (Note ${note(e.hj)})`]]);
+  return z;
+}
 function rechne(c, h, sid) {
   const H = c.hj[h];
   const q = H.q.map(Q => { const auto = rund(tendenz(Q.obs[sid])), man = Q.man[sid]; return { auto, man: man != null, np: man != null ? man : auto }; });
@@ -365,7 +384,7 @@ function writeXlsx(c) {
   return fflate.zipSync(Object.fromEntries(Object.entries(files).map(([n, v]) => [n, fflate.strToU8(v)])));
 }
 // ---------- Datenmodell ----------
-const KEY = 'notensheet-v1', VER = '1.2', TAG = 864e5;
+const KEY = 'notensheet-v1', VER = '1.3', TAG = 864e5;
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -390,21 +409,21 @@ function fixCourse(x) {
   const u = x.ui || {}; [['hj', 1], ['q', 1], ['w', 7]].forEach(([k, m]) => { const v = int(u[k], 0, m); if (v != null) c.ui[k] = v; });
   return c;
 }
-const fresh = () => ({ ver: 1, courses: [], cur: null, tab: 'eingabe', noten: false, theme: 'auto', hand: 'r', pin: null, lastBackup: 0, firstData: 0 });
-let S = fresh(), undo = [], sel = null, locked = false, broken = false;
+const fresh = () => ({ ver: 1, courses: [], cur: null, tab: 'eingabe', noten: false, theme: 'auto', hand: 'r', pin: null, lastBackup: 0, firstData: 0, changed: 0 });
+let S = fresh(), undo = [], sel = null, zeile = null, eins = false, locked = false, broken = false;
 function load() {
   const raw = localStorage.getItem(KEY); if (!raw) return;
   let x; try { x = JSON.parse(raw); if (!x || !Array.isArray(x.courses)) throw 0; } catch (e) { try { localStorage.setItem(KEY + '-defekt', raw); } catch (_) {} broken = true; return; }
-  const f = fresh(); S = { ...f, courses: x.courses.map(fixCourse).filter(Boolean), cur: x.cur, tab: ['eingabe', 'raster', 'uebersicht', 'kurs', 'mehr'].includes(x.tab) ? x.tab : f.tab, noten: !!x.noten, theme: ['auto', 'hell', 'dunkel'].includes(x.theme) ? x.theme : 'auto', hand: x.hand === 'l' ? 'l' : 'r', pin: x.pin && x.pin.h && x.pin.s ? x.pin : null, lastBackup: +x.lastBackup || 0, firstData: +x.firstData || 0 };
+  const f = fresh(); S = { ...f, courses: x.courses.map(fixCourse).filter(Boolean), cur: x.cur, tab: ['eingabe', 'raster', 'uebersicht', 'kurs', 'mehr'].includes(x.tab) ? x.tab : f.tab, noten: !!x.noten, theme: ['auto', 'hell', 'dunkel'].includes(x.theme) ? x.theme : 'auto', hand: x.hand === 'l' ? 'l' : 'r', pin: x.pin && x.pin.h && x.pin.s ? x.pin : null, lastBackup: +x.lastBackup || 0, firstData: +x.firstData || 0, changed: +x.changed || 0 };
 }
 function save() {
   if (!S.firstData && S.courses.some(c => c.students.length)) S.firstData = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { ask('Speichern fehlgeschlagen', '<p>Der Browser konnte die letzte Eingabe nicht speichern. Bitte jetzt unter „Mehr“ eine Sicherung machen.</p>', [['OK', 'ok', 'pri']]); return false; }
 }
 const cur = () => S.courses.find(c => c.id === S.cur) || S.courses[0] || null;
-const snap = label => { undo.push({ label, d: JSON.stringify({ courses: S.courses, cur: S.cur }), tab: S.tab }); if (undo.length > 40) undo.shift(); };
+const snap = label => { undo.push({ label, d: JSON.stringify({ courses: S.courses, cur: S.cur }), tab: S.tab }); if (undo.length > 40) undo.shift(); S.changed = Date.now(); };
 function doUndo() {
-  const u = undo.pop(); if (!u) return; const o = JSON.parse(u.d); S.courses = o.courses; S.cur = o.cur; if (S.tab !== u.tab) { S.tab = u.tab; } sel = null; save(); render(); toast('Rückgängig: ' + u.label);
+  const u = undo.pop(); if (!u) return; const o = JSON.parse(u.d); S.courses = o.courses; S.cur = o.cur; S.changed = Date.now(); if (S.tab !== u.tab) { S.tab = u.tab; } sel = null; save(); render(); toast('Rückgängig: ' + u.label);
 }
 let tt; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2200); }
 function ask(title, html, btns, init) {
@@ -453,7 +472,7 @@ function subEingabe(c) {
   const Q = c.hj[c.ui.hj].q[c.ui.q];
   $('sub').innerHTML = `<div class="row nw">${qSeg(c)}<input type="text" class="grow" data-c="lab" maxlength="12" value="${esc(Q.lab[c.ui.w])}" placeholder="KW" aria-label="KW oder Datum für Woche ${c.ui.w + 1}"><button data-a="heute">Heute</button></div>${weekBar(c)}`;
 }
-const qRow = (c, s) => { const v = (c.hj[c.ui.hj].q[c.ui.q].obs[s.id] || [])[c.ui.w]; return `<div class="qr${v != null ? ' done' : ''}" id="r-${s.id}"><div class="qn">${vorname(s.name)}</div><div class="qb">${[4, 3, 2, 1, 0].map(p => `<button class="sy s${p}${v === p ? ' on' : ''}" data-a="sym" data-s="${s.id}" data-v="${p}" aria-pressed="${v === p}" aria-label="${esc(s.name)}: ${SYM[p]}">${DISP[p]}</button>`).join('')}</div></div>`; };
+const qRow = (c, s) => { const v = (c.hj[c.ui.hj].q[c.ui.q].obs[s.id] || [])[c.ui.w]; return `<div class="qr${v != null ? ' done' : ''}${s.id === zeile ? ' akt' : ''}" id="r-${s.id}"><div class="qn">${vorname(s.name)}</div><div class="qb">${[4, 3, 2, 1, 0].map(p => `<button class="sy s${p}${v === p ? ' on' : ''}" data-a="sym" data-s="${s.id}" data-v="${p}" aria-pressed="${v === p}" aria-label="${esc(s.name)}: ${SYM[p]}">${DISP[p]}</button>`).join('')}</div></div>`; };
 function restRow(c) { const n = c.students.length - cnt(c, c.ui.q, c.ui.w); return n ? `${n} offen <button data-a="rest">Alle offenen auf „o“ setzen</button>` : c.ui.w < 7 ? `Alle eingetragen ✓ <button class="pri" data-a="w" data-v="${c.ui.w + 1}">Weiter zu W ${c.ui.w + 2}</button>` : 'Alle eingetragen ✓'; }
 function renderEingabe(c) { subEingabe(c); $('main').innerHTML = `<div class="quick ${S.hand}">${c.students.map(s => qRow(c, s)).join('')}<div class="row" id="rest" style="padding:14px 2px">${restRow(c)}</div></div>`; }
 const isSel = (k, sid, i) => sel && sel.k === k && sel.sid === sid && sel.i === i;
@@ -464,23 +483,26 @@ function renderRaster(c) {
   const E = c.students.map(s => rechne(c, h, s.id));
   $('main').innerHTML = `<table><thead><tr><th class="n">Name</th>${Q.lab.map((l, w) => `<th>W ${w + 1}${l ? `<small>${esc(l)}</small>` : ''}</th>`).join('')}<th>Anz.</th><th>Ø<small>0–4</small></th><th>MM<small>${qNr(c, q)}. Q</small></th></tr></thead><tbody>${c.students.map((s, i) => { const o = Q.obs[s.id] || []; return `<tr><th class="n">${esc(s.name)}</th>${Q.lab.map((_, w) => td('o', s.id, w, o[w] != null ? 'symc s' + o[w] : '', o[w] != null ? DISP[o[w]] : '')).join('')}<td class="calc">${o.filter(x => x != null).length || ''}</td><td class="calc">${de(obsMean(o))}</td>${mmCell(s, q, E[i].q[q])}</tr>`; }).join('')}</tbody><tfoot><tr><th class="n">Kursschnitt</th><td colspan="10"></td><td>${avg(E.map(e => e.q[q].np))}</td></tr></tfoot></table>`;
 }
+// Eigene Note; weicht sie vom gerundeten Vorschlag ab, steht er klein darunter
+const hjText = e => { const v = fmt(e.hj), g = fmt(rund(e.ges)); return v + (v && g && v !== g ? `<small>statt ${g}</small>` : ''); };
 function renderUebersicht(c) {
   const h = c.ui.hj, H = c.hj[h], E = c.students.map(s => rechne(c, h, s.id)), ks = Array.from({ length: H.kl }, (_, i) => i);
-  $('sub').innerHTML = `<div class="row">${seg('noten', [[0, 'Punkte'], [1, 'Note']], S.noten ? 1 : 0)}<span class="mut">Klausuranteil ${c.anteil} % · Klausuren: ${H.kl}</span></div>`;
-  $('main').innerHTML = `<table><thead><tr><th class="n">Name</th><th>MM<small>${qNr(c, 0)}. Q</small></th><th>MM<small>${qNr(c, 1)}. Q</small></th><th>MM Ø</th>${ks.map(i => `<th>Klausur<small>${i + 1}</small></th>`).join('')}${H.kl ? '<th>Klausur<small>Ø</small></th>' : ''}<th>Gesamt<small>Vorschlag</small></th><th>Note<small>HJ</small></th></tr></thead><tbody>${c.students.map((s, i) => { const e = E[i]; return `<tr><th class="n">${esc(s.name)}</th>${mmCell(s, 0, e.q[0])}${mmCell(s, 1, e.q[1])}<td class="calc">${fmt(e.mm)}</td>${ks.map(j => td('k', s.id, j, '', fmt(e.kl[j]))).join('')}${H.kl ? `<td class="calc">${fmt(e.klD)}</td>` : ''}<td class="g">${fmt(e.ges)}</td>${td('n', s.id, 0, 'hjn', fmt(e.hj))}</tr>`; }).join('')}</tbody><tfoot><tr><th class="n">Kursschnitt</th><td>${avg(E.map(e => e.q[0].np))}</td><td>${avg(E.map(e => e.q[1].np))}</td><td>${avg(E.map(e => e.mm))}</td>${ks.map(j => `<td>${avg(E.map(e => e.kl[j]))}</td>`).join('')}${H.kl ? `<td>${avg(E.map(e => e.klD))}</td>` : ''}<td>${avg(E.map(e => e.ges))}</td><td>${avg(E.map(e => e.hj))}</td></tr></tfoot></table>`;
+  $('sub').innerHTML = `<div class="row">${seg('noten', [[0, 'Punkte'], [1, 'Note']], S.noten ? 1 : 0)}<span class="mut">Klausuranteil ${c.anteil} % · Klausuren: ${H.kl} · Name antippen: Rechenweg</span></div>`;
+  $('main').innerHTML = `<table><thead><tr><th class="n">Name</th><th>MM<small>${qNr(c, 0)}. Q</small></th><th>MM<small>${qNr(c, 1)}. Q</small></th><th>MM Ø</th>${ks.map(i => `<th>Klausur<small>${i + 1}</small></th>`).join('')}${H.kl ? '<th>Klausur<small>Ø</small></th>' : ''}<th>Gesamt<small>Vorschlag</small></th><th>Note<small>HJ</small></th></tr></thead><tbody>${c.students.map((s, i) => { const e = E[i]; return `<tr><th class="n"><button class="weg" data-a="weg" data-s="${s.id}" aria-label="Rechenweg für ${esc(s.name)}">${esc(s.name)}</button></th>${mmCell(s, 0, e.q[0])}${mmCell(s, 1, e.q[1])}<td class="calc">${fmt(e.mm)}</td>${ks.map(j => td('k', s.id, j, '', fmt(e.kl[j]))).join('')}${H.kl ? `<td class="calc">${fmt(e.klD)}</td>` : ''}<td class="g" data-a="weg" data-s="${s.id}">${fmt(e.ges)}</td>${td('n', s.id, 0, 'hjn', hjText(e))}</tr>`; }).join('')}</tbody><tfoot><tr><th class="n">Kursschnitt</th><td>${avg(E.map(e => e.q[0].np))}</td><td>${avg(E.map(e => e.q[1].np))}</td><td>${avg(E.map(e => e.mm))}</td>${ks.map(j => `<td>${avg(E.map(e => e.kl[j]))}</td>`).join('')}${H.kl ? `<td>${avg(E.map(e => e.klD))}</td>` : ''}<td>${avg(E.map(e => e.ges))}</td><td>${avg(E.map(e => e.hj))}</td></tr></tfoot></table>`;
 }
 // Eingabeleiste unten für Raster und Übersicht
 function renderDock(c) {
   const d = $('dock'), s = sel && c && (S.tab === 'raster' || S.tab === 'uebersicht') && c.students.find(x => x.id === sel.sid);
   if (!s) { sel = null; d.hidden = true; return; }
-  const h = c.ui.hj, e = rechne(c, h, s.id), H = c.hj[h]; d.hidden = false; d.className = S.hand; let what, keys, v;
+  const h = c.ui.hj, e = rechne(c, h, s.id), H = c.hj[h]; d.hidden = false; d.className = S.hand; let what, keys, v, take = '';
   if (sel.k === 'o') { v = (H.q[c.ui.q].obs[s.id] || [])[sel.i]; what = 'W ' + (sel.i + 1); keys = `<div class="k k5">${[4, 3, 2, 1, 0].map(p => `<button class="sy s${p}${v === p ? ' on' : ''}" data-a="key" data-v="${p}" aria-label="${SYM[p]}">${DISP[p]}</button>`).join('')}<button data-a="key" data-v="" aria-label="Feld leeren">⌫</button></div>`; }
   else {
     v = sel.k === 'm' ? e.q[sel.i].np : sel.k === 'k' ? e.kl[sel.i] : e.hj; const sug = sel.k === 'n' ? rund(e.ges) : sel.k === 'm' ? e.q[sel.i].auto : null;
     what = sel.k === 'm' ? `MM ${qNr(c, sel.i)}. Quartal` + (sug != null ? ` · berechnet ${sug}` : '') : sel.k === 'k' ? 'Klausur ' + (sel.i + 1) : 'Note HJ' + (e.ges != null ? ` · Vorschlag ${de(e.ges)}` : '');
+    if (sel.k === 'n' && v == null && sug != null) take = `<button class="pri" data-a="key" data-v="${sug}">${sug} übernehmen</button>`;
     keys = `<div class="k k16">${Array.from({ length: 16 }, (_, n) => `<button data-a="key" data-v="${n}" class="${n === v ? 'cur' : ''}${n === sug ? ' sug' : ''}">${n}</button>`).join('')}</div>`;
   }
-  const clear = sel.k === 'o' ? '' : `<button data-a="key" data-v="">${sel.k === 'm' ? 'Automatik' : 'Leeren'}</button>`;
+  const clear = take || sel.k === 'o' ? take : `<button data-a="key" data-v="">${sel.k === 'm' ? 'Automatik' : 'Leeren'}</button>`;
   d.innerHTML = `<div class="t"><span class="grow"><b>${esc(s.name)}</b><br>${what}</span>${clear}<button data-a="skip" aria-label="Nächste Person">▼</button><button data-a="close" aria-label="Schließen">✕</button></div>${keys}`;
 }
 function moveNext(c) { const i = c.students.findIndex(s => s.id === sel.sid) + 1; if (c.students[i]) sel.sid = c.students[i].id; else sel = null; }
@@ -499,7 +521,8 @@ function renderMehr() {
   <div class="box"><h2>Excel</h2><p class="mut">Jede Datei wird als neuer Kurs übernommen. Vorher siehst du, was erkannt wurde.</p><div class="row"><button data-a="ximp">Excel-Datei übernehmen</button>${cur() ? '<button data-a="xexp">Aktuellen Kurs als Excel</button>' : ''}</div></div>
   <div class="box"><h2>PIN-Sperre</h2><p class="mut">Fragt beim Öffnen und nach 5 Minuten im Hintergrund nach der PIN. Das schützt vor neugierigen Blicken. Die Daten werden dadurch nicht verschlüsselt, also bitte auch die Gerätesperre nutzen.</p><div class="row">${S.pin ? '<button data-a="lock">Jetzt sperren</button><button data-a="pinoff">PIN ausschalten</button>' : '<button data-a="pinset">PIN festlegen</button>'}</div></div>
   <div class="box"><h2>Ansicht</h2><div class="row" style="margin-bottom:10px"><span class="grow">Farben</span>${seg('theme', [['auto', 'Auto'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], S.theme)}</div><div class="row"><span class="grow">Symbole in der Eingabe</span>${seg('hand', [['l', 'Links'], ['r', 'Rechts']], S.hand)}</div></div>
-  <div class="box"><h2>So wird gerechnet</h2><ul><li>Symbole: ++ = 4, + = 3, o = 2, − = 1, −− = 0. Leere Felder zählen nicht.</li><li>MM im Quartal = Ø ÷ 4 × 15, gerundet. Wie in der Excel-Vorlage wird der Ø vorher auf zwei Stellen gerundet.</li><li>Gesamt = Klausur Ø und MM Ø nach Klausuranteil. Ohne Klausur zählt nur die MM.</li><li>In der Ansicht „Note“ werden Punkte erst gerundet und dann umgerechnet. Der Kursschnitt ist dort das Mittel der Noten.</li></ul><p class="mut">Notensheet ${VER} · Daten nur auf diesem Gerät, keine Übertragung. Enthält fflate (MIT-Lizenz, © 2023 Arjun Barrett).</p></div>
+  <div class="box"><h2>Tastatur am Laptop</h2><ul><li>Symbole: 4 = ++, 3 oder + = +, 2 oder o = o, 1 oder - = −, 0 = −−. Danach springt die Eingabe zur nächsten Person.</li><li>Punkte und Noten: 0 bis 15 tippen. Nach einer einzelnen 1 mit Enter weiter.</li><li>Pfeiltasten wechseln Person und Woche oder Feld, Entf leert, Strg+Z macht rückgängig.</li></ul></div>
+  <div class="box"><h2>So wird gerechnet</h2><ul><li>Symbole: ++ = 4, + = 3, o = 2, − = 1, −− = 0. Leere Felder zählen nicht.</li><li>MM im Quartal = Ø ÷ 4 × 15, gerundet. Wie in der Excel-Vorlage wird der Ø vorher auf zwei Stellen gerundet.</li><li>Gesamt = Klausur Ø und MM Ø nach Klausuranteil. Ohne Klausur zählt nur die MM.</li><li>Der Vorschlag wird nie von selbst zur Note HJ. In der Übersicht zeigt ein Tipp auf den Namen den Rechenweg.</li><li>In der Ansicht „Note“ werden Punkte erst gerundet und dann umgerechnet. Der Kursschnitt ist dort das Mittel der Noten.</li></ul><p class="mut">Notensheet ${VER} · Daten nur auf diesem Gerät, keine Übertragung. Enthält fflate (MIT-Lizenz, © 2023 Arjun Barrett).</p></div>
   <div class="box"><button class="bad" data-a="wipe">Alle Daten auf diesem Gerät löschen</button></div></div>`;
 }
 
@@ -518,13 +541,14 @@ async function backup() {
   if (await giveFile(JSON.stringify({ app: 'notensheet', ver: 1, erstellt: new Date().toISOString(), courses: S.courses }, null, 1), `Notensheet-Sicherung-${heute()}.json`, 'application/json')) { S.lastBackup = Date.now(); save(); render(true); toast('Sicherung gespeichert'); }
 }
 function pick(accept, multi) { return new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multi; i.id = 'file'; i.hidden = true; i.onchange = () => { r([...i.files]); i.remove(); }; i.oncancel = () => { r([]); i.remove(); }; document.body.append(i); i.click(); }); }
+const zeit = t => new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 async function importJson() {
-  const [f] = await pick('.json,application/json'); if (!f) return; let cs;
-  try { const x = JSON.parse(await f.text()); if (x.app !== 'notensheet' || !Array.isArray(x.courses)) throw 0; cs = x.courses.map(fixCourse).filter(Boolean); if (!cs.length) throw 0; } catch (e) { return ask('Datei nicht lesbar', '<p>Das ist keine Sicherung dieser App. Es wurde nichts geändert.</p>', [['OK', '', 'pri']]); }
+  const [f] = await pick('.json,application/json'); if (!f) return; let cs, vom = 0;
+  try { const x = JSON.parse(await f.text()); if (x.app !== 'notensheet' || !Array.isArray(x.courses)) throw 0; cs = x.courses.map(fixCourse).filter(Boolean); if (!cs.length) throw 0; vom = Date.parse(x.erstellt) || 0; } catch (e) { return ask('Datei nicht lesbar', '<p>Das ist keine Sicherung dieser App. Es wurde nichts geändert.</p>', [['OK', '', 'pri']]); }
   let mode = 'rep';
-  if (S.courses.length) mode = (await ask('Sicherung laden', `<p>Enthalten: ${cs.map(c => `<b>${esc(c.name)}</b> (${c.students.length})`).join(', ')}.</p>`, [['Alle jetzigen Kurse ersetzen', 'rep', 'bad'], ['Als zusätzliche Kurse einfügen', 'add', ''], CANCEL])).v;
+  if (S.courses.length) mode = (await ask('Sicherung laden', `${vom ? `<p>Sicherung vom <b>${zeit(vom)}</b>.</p>` : ''}${vom && S.changed > vom ? `<p>⚠️ Auf diesem Gerät wurde danach noch etwas geändert (${zeit(S.changed)}). Beim Ersetzen geht das verloren.</p>` : ''}<p>Enthalten: ${cs.map(c => `<b>${esc(c.name)}</b> (${c.students.length})`).join(', ')}.</p>`, [['Alle jetzigen Kurse ersetzen', 'rep', 'bad'], ['Als zusätzliche Kurse einfügen', 'add', ''], CANCEL])).v;
   if (!mode) return; snap('Sicherung laden');
-  if (mode === 'rep') S.courses = cs; else S.courses.push(...cs.map(c => ({ ...c, id: uid() })));
+  if (mode === 'rep') { S.courses = cs; if (vom) S.changed = vom; } else S.courses.push(...cs.map(c => ({ ...c, id: uid() })));
   S.cur = (mode === 'rep' ? cs[0] : S.courses[S.courses.length - cs.length]).id; S.tab = 'uebersicht'; sel = null; save(); render(); toast('Sicherung geladen');
 }
 async function importXlsx() {
@@ -566,6 +590,11 @@ async function wipe(title) {
 
 // ---------- Aktionen ----------
 function setObs(c, sid, w, v) { const O = c.hj[c.ui.hj].q[c.ui.q].obs; O[sid] = O[sid] || Array(8).fill(null); O[sid][w] = v; if (O[sid].every(x => x == null)) delete O[sid]; }
+function putSym(c, sid, v) {
+  snap(`${nm(c, sid)}, W ${c.ui.w + 1}`); setObs(c, sid, c.ui.w, v); save(); neuZeile(c, sid);
+  document.querySelector('.weeks').outerHTML = weekBar(c); $('rest').innerHTML = restRow(c); document.querySelector('[data-a=undo]').disabled = false;
+}
+const neuZeile = (c, sid) => { const s = c.students.find(x => x.id === sid); if (s) $('r-' + sid).outerHTML = qRow(c, s); };
 const nm = (c, sid) => { const s = c.students.find(x => x.id === sid); return s ? s.name : ''; };
 async function setKl(c, h, n) {
   const H = c.hj[h]; if (n === H.kl) return;
@@ -573,23 +602,74 @@ async function setKl(c, h, n) {
     if (hit && (await ask('Weniger Klausuren?', `<p>In den Spalten, die wegfallen, haben ${hit} Personen schon eine Note. Die Noten bleiben gespeichert, werden aber ausgeblendet und zählen nicht mehr mit. Stellst du die Anzahl wieder hoch, sind sie wieder da.</p>`, [['Ausblenden', 'ok', 'pri'], CANCEL])).v !== 'ok') return render(true); }
   snap('Anzahl Klausuren'); H.kl = n; save(); render(true);
 }
+// ---------- Tastatur (Laptop) ----------
+// Symbole: 4 3 2 1 0 (Punkte) oder + o -; Punkte 0–15 als Zahl; Pfeile wandern, Entf leert, Strg+Z macht rückgängig
+const TASTE = { 4: 4, 3: 3, 2: 2, 1: 1, 0: 0, '+': 3, o: 2, O: 2, '-': 1 };
+function zurZeile(c, i) {
+  const alt = zeile; zeile = c.students[Math.max(0, Math.min(c.students.length - 1, i))].id;
+  if (alt) neuZeile(c, alt); neuZeile(c, zeile); $('r-' + zeile).scrollIntoView({ block: 'nearest' });
+}
+function tasteEingabe(k, c) {
+  const i = c.students.findIndex(s => s.id === zeile), w = c.ui.w;
+  if (k === 'ArrowDown' || k === 'Enter') zurZeile(c, i + 1);
+  else if (k === 'ArrowUp') zurZeile(c, i < 0 ? 0 : i - 1);
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const n = w + (k === 'ArrowLeft' ? -1 : 1); if (n < 0 || n > 7) return true; c.ui.w = n; save(); render(true); }
+  else if (k in TASTE || k === 'Delete' || k === 'Backspace') {
+    if (i < 0) { const o = c.hj[c.ui.hj].q[c.ui.q].obs; const f = c.students.findIndex(s => (o[s.id] || [])[w] == null); zurZeile(c, f < 0 ? 0 : f); if (!(k in TASTE) || f < 0) return true; }
+    const sid = zeile; putSym(c, sid, k in TASTE ? TASTE[k] : null); 
+    if (!(k in TASTE)) return true;
+    const n = c.students.findIndex(s => s.id === sid) + 1; if (n < c.students.length) { zurZeile(c, n); return true; }
+    const offen = c.students.findIndex(s => (c.hj[c.ui.hj].q[c.ui.q].obs[s.id] || [])[w] == null); // Ende der Liste: zur ersten offenen Person, sonst Auswahl aufheben
+    if (offen >= 0) zurZeile(c, offen); else { zeile = null; neuZeile(c, sid); }
+  } else return false;
+  return true;
+}
+function setzen(c, v) { // Wert ins gewählte Feld schreiben, ohne weiterzugehen
+  const { k, sid, i } = sel, H = c.hj[c.ui.hj]; snap(`${nm(c, sid)}, ${k === 'o' ? 'W ' + (i + 1) : k === 'm' ? 'MM ' + qNr(c, i) + '. Q' : k === 'k' ? 'Klausur ' + (i + 1) : 'Note HJ'}`);
+  if (k === 'o') setObs(c, sid, i, v); else if (k === 'm') { if (v == null) delete H.q[i].man[sid]; else H.q[i].man[sid] = v; } else if (k === 'k') { H.kn[sid] = H.kn[sid] || [null, null, null]; H.kn[sid][i] = v; } else if (v == null) delete H.note[sid]; else H.note[sid] = v;
+  save();
+}
+function tasteTabelle(k, c) {
+  if (!sel) { // erster Pfeil wählt das erste Feld
+    if (!k.startsWith('Arrow')) return false; const t = document.querySelector('td[data-k]'); if (!t) return false; A.cell(t); return true;
+  }
+  const war = eins; eins = false; const i = c.students.findIndex(s => s.id === sel.sid);
+  if (k === 'Escape') sel = null;
+  else if (k === 'ArrowUp') { if (i > 0) sel.sid = c.students[i - 1].id; }
+  else if (k === 'ArrowDown' || k === 'Enter') { if (c.students[i + 1]) sel.sid = c.students[i + 1].id; }
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') { const f = [...document.querySelectorAll(`td[data-s="${sel.sid}"][data-k]`)], n = f[f.findIndex(t => t.classList.contains('sel')) + (k === 'ArrowLeft' ? -1 : 1)]; if (n) sel = { k: n.dataset.k, sid: sel.sid, i: +n.dataset.i }; }
+  else if (k === 'Delete' || k === 'Backspace') setzen(c, null);
+  else if (sel.k === 'o') { if (!(k in TASTE)) return false; setzen(c, TASTE[k]); moveNext(c); }
+  else if (/^\d$/.test(k)) {
+    // „1“ bleibt stehen, weil noch eine Ziffer folgen kann (10 bis 15)
+    if (war) { if (+k > 5) { eins = true; return true; } undo.pop(); c.hj[c.ui.hj] = JSON.parse(vorEins); setzen(c, 10 + +k); moveNext(c); }
+    else if (k === '1') { vorEins = JSON.stringify(c.hj[c.ui.hj]); setzen(c, 1); eins = true; }
+    else { setzen(c, +k); moveNext(c); }
+  } else return false;
+  render(true); showSel(); return true;
+}
+let vorEins = null; // Stand vor der ersten Ziffer, damit „1“ und „13“ zusammen eine Eingabe zum Rückgängigmachen sind
+document.addEventListener('keydown', e => {
+  const c = cur(), t = document.activeElement; if (locked || e.altKey || document.querySelector('dialog') || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if (e.ctrlKey || e.metaKey) { if (e.key.toLowerCase() === 'z' && !e.shiftKey && undo.length) { e.preventDefault(); eins = false; doUndo(); } return; }
+  if (!c || !c.students.length || (e.key === 'Enter' && t && t.tagName === 'BUTTON')) return;
+  if (S.tab === 'eingabe' ? tasteEingabe(e.key, c) : S.tab === 'raster' || S.tab === 'uebersicht' ? tasteTabelle(e.key, c) : false) e.preventDefault();
+});
 const A = {
+  weg: async (b, c) => { const h = c.ui.hj, id = b.dataset.s; await ask(nm(c, id) + ` · ${h + 1}. Halbjahr`, `<dl class="rw">${rechenweg(c, h, id).map(([t, z]) => `<dt>${t}</dt><dd${t === 'Vorschlag' ? ' class="erg"' : ''}>${z.map(x => `<div>${esc(x)}</div>`).join('')}</dd>`).join('')}</dl>`, [['Schließen', '', 'pri']]); },
   undo: doUndo, tab: b => { S.tab = b.dataset.v; sel = null; save(); render(); }, hj: (b, c) => { c.ui.hj = +b.dataset.v; sel = null; save(); render(S.tab === 'kurs'); }, q: (b, c) => { c.ui.q = +b.dataset.v; sel = null; save(); render(); },
   w: (b, c) => { c.ui.w = +b.dataset.v; save(); render(); }, noten: b => { S.noten = b.dataset.v === '1'; save(); render(true); }, theme: b => { S.theme = b.dataset.v; save(); render(true); }, hand: b => { S.hand = b.dataset.v; save(); render(true); },
   heute: (b, c) => { const d = new Date(); snap('KW / Datum'); c.hj[c.ui.hj].q[c.ui.q].lab[c.ui.w] = String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.'; save(); render(true); },
   sym: (b, c) => {
-    const sid = b.dataset.s, p = +b.dataset.v, old = (c.hj[c.ui.hj].q[c.ui.q].obs[sid] || [])[c.ui.w], v = old === p ? null : p; snap(`${nm(c, sid)}, W ${c.ui.w + 1}`); setObs(c, sid, c.ui.w, v); save();
-    $('r-' + sid).outerHTML = qRow(c, c.students.find(s => s.id === sid)); document.querySelector('.weeks').outerHTML = weekBar(c); $('rest').innerHTML = restRow(c); document.querySelector('[data-a=undo]').disabled = false;
+    const sid = b.dataset.s, p = +b.dataset.v, old = (c.hj[c.ui.hj].q[c.ui.q].obs[sid] || [])[c.ui.w]; const alt = zeile; zeile = null; if (alt) neuZeile(c, alt); putSym(c, sid, old === p ? null : p);
   },
   rest: (b, c) => { snap('Offene auf o'); c.students.forEach(s => { if ((c.hj[c.ui.hj].q[c.ui.q].obs[s.id] || [])[c.ui.w] == null) setObs(c, s.id, c.ui.w, 2); }); save(); render(true); },
   cell: b => { const d = b.dataset; sel = { k: d.k, sid: d.s, i: +d.i }; render(true); showSel(); }, close: () => { sel = null; render(true); }, skip: (b, c) => { moveNext(c); render(true); showSel(); },
   key: (b, c) => {
-    if (!sel) return; const v = b.dataset.v === '' ? null : +b.dataset.v, { k, sid, i } = sel, H = c.hj[c.ui.hj]; snap(`${nm(c, sid)}, ${k === 'o' ? 'W ' + (i + 1) : k === 'm' ? 'MM ' + qNr(c, i) + '. Q' : k === 'k' ? 'Klausur ' + (i + 1) : 'Note HJ'}`);
-    if (k === 'o') setObs(c, sid, i, v); else if (k === 'm') { if (v == null) delete H.q[i].man[sid]; else H.q[i].man[sid] = v; } else if (k === 'k') { H.kn[sid] = H.kn[sid] || [null, null, null]; H.kn[sid][i] = v; } else if (v == null) delete H.note[sid]; else H.note[sid] = v;
-    save(); moveNext(c); render(true); showSel();
+    if (!sel) return; setzen(c, b.dataset.v === '' ? null : +b.dataset.v); moveNext(c); render(true); showSel();
   },
   kl0: (b, c) => setKl(c, 0, +b.dataset.v), kl1: (b, c) => setKl(c, 1, +b.dataset.v),
-  neu: async () => { const a = await ask('Neuer Kurs', `<label class="f">Name (z. B. EK2)<input type="text" name="n" maxlength="60"></label><label class="f">Fach<input type="text" name="f" maxlength="60" value="${esc((cur() || {}).fach || 'Erdkunde')}"></label><label class="f">Schuljahr<input type="text" name="j" maxlength="20" value="${schuljahr()}"></label>`, [['Anlegen', 'ok', 'pri'], CANCEL], d => d.check = () => { const i = d.querySelector('[name=n]'); if (i.value.trim()) return true; i.focus(); return false; }); if (a.v === 'ok') { snap('Neuer Kurs'); const c = newCourse(a.f.n.trim(), a.f.f.trim(), a.f.j.trim()); S.courses.push(c); S.cur = c.id; S.tab = 'kurs'; save(); } render(); },
+  neu: async () => { const a = await ask('Neuer Kurs', `<label class="f">Name (z. B. EK2)<input type="text" name="n" maxlength="60"></label><label class="f">Fach<input type="text" name="f" maxlength="60" value="${esc((cur() || {}).fach || 'Erdkunde')}"></label><label class="f">Schuljahr<input type="text" name="j" maxlength="20" value="${schuljahr()}"></label><label class="f">Klausuren pro Halbjahr<select name="k">${[0, 1, 2, 3].map(n => `<option${n === 1 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`, [['Anlegen', 'ok', 'pri'], CANCEL], d => d.check = () => { const i = d.querySelector('[name=n]'); if (i.value.trim()) return true; i.focus(); return false; }); if (a.v === 'ok') { snap('Neuer Kurs'); const c = newCourse(a.f.n.trim(), a.f.f.trim(), a.f.j.trim()); c.hj.forEach(H => H.kl = +a.f.k); S.courses.push(c); S.cur = c.id; S.tab = 'kurs'; save(); } render(); },
   dup: async (b, c) => { const v = (await ask('Kurs duplizieren', '<p>Was soll in die Kopie?</p>', [['Nur Namen und Einstellungen', 'n', 'pri'], ['Alles mit Noten', 'a', ''], CANCEL])).v; if (!v) return; snap('Duplizieren'); const d = fixCourse(JSON.parse(JSON.stringify(c))); d.id = uid(); d.name = c.name.slice(0, 52) + ' (Kopie)'; if (v === 'n') d.hj = d.hj.map(h => ({ ...newHj(), kl: h.kl })); S.courses.push(d); S.cur = d.id; save(); render(); toast('Kopie angelegt'); },
   cdel: async (b, c) => { if ((await ask('Kurs löschen?', `<p>„${esc(c.name)}“ mit ${c.students.length} Personen und allen Noten wird gelöscht.</p>`, [['Kurs löschen', 'ok', 'bad'], CANCEL])).v !== 'ok') return; snap('Kurs löschen'); S.courses = S.courses.filter(x => x !== c); S.cur = (S.courses[0] || {}).id || null; save(); render(); toast('Kurs gelöscht'); },
   sdel: async (b, c) => { const n = nm(c, b.dataset.s); if ((await ask('Person löschen?', `<p>${esc(n)} wird mit allen Einträgen aus dem Kurs gelöscht.</p>`, [['Löschen', 'ok', 'bad'], CANCEL])).v !== 'ok') return; snap(n + ' löschen'); const id = b.dataset.s; c.students = c.students.filter(s => s.id !== id); c.hj.forEach(H => { delete H.kn[id]; delete H.note[id]; H.q.forEach(Q => { delete Q.obs[id]; delete Q.man[id]; }); }); save(); render(true); },
@@ -607,7 +687,7 @@ const A = {
     c.ui = { hj: 0, q: 0, w: 6 }; S.courses.push(c); S.cur = c.id; S.tab = 'eingabe'; save(); render();
   }
 };
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || (locked && b.dataset.a !== 'forgot')) return; const f = A[b.dataset.a]; if (f) f(b, cur()); });
+document.addEventListener('click', e => { eins = false; const b = e.target.closest('[data-a]'); if (!b || b.disabled || (locked && b.dataset.a !== 'forgot')) return; const f = A[b.dataset.a]; if (f) f(b, cur()); });
 document.addEventListener('change', e => {
   const i = e.target, k = i.dataset && i.dataset.c, c = cur(), v = i.value.trim(); if (!k || locked) return;
   if (k === 'kurs') { if (v === '+') return A.neu(); S.cur = v; sel = null; save(); return render(); }
@@ -631,7 +711,7 @@ load(); setTheme(); if (S.pin) lock(); else render();
 if (broken) ask('Daten nicht lesbar', '<p>Der gespeicherte Stand ist beschädigt. Eine Kopie bleibt auf dem Gerät. Bitte lade deine letzte Sicherung unter „Mehr“.</p>', [['OK', '', 'pri']]);
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
-window.__noten = { S: () => S, rechne, note, tendenz, rund, parseNoten, readXlsx, writeXlsx, newCourse, fixCourse };
+window.__noten = { S: () => S, rechenweg, rechne, note, tendenz, rund, parseNoten, readXlsx, writeXlsx, newCourse, fixCourse };
 })();
 </script>
 </body>
